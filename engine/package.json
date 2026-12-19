@@ -1,0 +1,7 @@
+{
+  "name": "moonskai-game-engine-runtime",
+  "version": "1.1.0",
+  "type": "module",
+  "main": "./index.mjs",
+  "description": "Moonskai Game Engine Runtime v1.1 — Lean, game-only browser 3D runtime (separate from Moonskai Studio Editor)."
+}

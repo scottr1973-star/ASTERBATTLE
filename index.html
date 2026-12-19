@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>ASTERBATTLE — Neon Star Run • Moonskai Tactical Combat</title>
+  <link rel="stylesheet" href="./src/styles/hud.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/examples/jsm/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+<div id="host">
+  <canvas id="game"></canvas>
+
+  <!-- Directional damage vignette -->
+  <div id="damageFlash"></div>
+
+  <!-- Top-Left Tactical Telemetry Cluster -->
+  <div id="hudTopLeft">
+    <div class="stat-strip">
+      <div class="stat-box">
+        <span class="stat-lbl">SCORE</span>
+        <span class="stat-val" id="score">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-lbl">BEST</span>
+        <span class="stat-val" id="best">0</span>
+      </div>
+      <div class="stat-box combo-box">
+        <span class="stat-lbl">COMBO</span>
+        <span class="stat-val" id="combo">x1</span>
+      </div>
+    </div>
+    <div class="phase-strip">
+      <span class="dot-live"></span>
+      <span id="phaseLabel">SECTOR 1 • SCOUT WING</span>
+    </div>
+    <div id="topBtns">
+      <button id="btnTilt" class="t-btn" type="button">TILT: OFF</button>
+      <button id="btnPause" class="t-btn" type="button">PAUSE</button>
+      <button id="btnFull" class="t-btn" type="button">FULL</button>
+    </div>
+  </div>
+
+  <!-- Top-Center Boss Health Bar & Threat Warning -->
+  <div id="bossBarWrap">
+    <div class="boss-hdr">
+      <span id="bossName">SOLAR WYRM</span>
+      <span id="bossClass">APEX LEVIATHAN</span>
+    </div>
+    <div class="boss-track">
+      <div id="bossHpFill"></div>
+    </div>
+  </div>
+  <div id="warningBanner">WARNING // BIO-LEVIATHAN DETECTED</div>
+
+  <!-- Top-Right Live Tactical Radar & Killfeed -->
+  <div id="hudTopRight">
+    <div class="radar-frame">
+      <canvas id="radarCanvas" width="112" height="112"></canvas>
+      <div class="radar-lbl">TAC-SCAN</div>
+    </div>
+    <div id="killfeed"></div>
+  </div>
+
+  <!-- Center Curved Visor Telemetry Arcs + Reticle + Hitmarker -->
+  <div id="visorCenter">
+    <svg class="visor-svg" viewBox="0 0 260 220" aria-hidden="true">
+      <!-- Left Outer Shield Arc -->
+      <path class="arc-bg" d="M 64 38 A 96 96 0 0 0 64 182" />
+      <path id="shieldArc" class="arc-shield" d="M 64 38 A 96 96 0 0 0 64 182" stroke-dasharray="157" stroke-dashoffset="0" />
+      <!-- Left Inner Hull Arc -->
+      <path class="arc-bg" d="M 76 48 A 82 82 0 0 0 76 172" />
+      <path id="hullArc" class="arc-hull" d="M 76 48 A 82 82 0 0 0 76 172" stroke-dasharray="157" stroke-dashoffset="0" />
+      <!-- Right Roll / Boost Arc -->
+      <path class="arc-bg" d="M 196 38 A 96 96 0 0 1 196 182" />
+      <path id="rollArc" class="arc-roll" d="M 196 38 A 96 96 0 0 1 196 182" stroke-dasharray="157" stroke-dashoffset="0" />
+    </svg>
+
+    <div class="arc-readout left">
+      <span class="r-lbl">HULL</span><span id="hullPct">100%</span>
+      <span class="r-lbl sh">SHLD</span><span id="shieldPct">100%</span>
+    </div>
+
+    <div class="arc-readout right">
+      <span class="r-lbl">SALVO</span>
+      <div class="pip-col">
+        <span id="mPip2" class="m-pip ready"></span>
+        <span id="mPip1" class="m-pip ready"></span>
+        <span id="mPip0" class="m-pip ready"></span>
+      </div>
+    </div>
+
+    <div id="reticle">
+      <span class="ret-ring"></span>
+      <span class="ret-dot"></span>
+    </div>
+    <div id="hitmarker">
+      <span class="hm tl"></span>
+      <span class="hm tr"></span>
+      <span class="hm bl"></span>
+      <span class="hm br"></span>
+    </div>
+  </div>
+
+  <!-- 3D-to-2D Dynamic Target Lock-On Bracket -->
+  <div id="lockBracket">
+    <div class="lb-corners"></div>
+    <div class="lb-info">
+      <div id="lockName">VOID MANTA</div>
+      <div id="lockMeta">BIO-RAY • 85M</div>
+      <div class="lb-hp"><div id="lockHpFill"></div></div>
+    </div>
+  </div>
+
+  <!-- Mobile / Touch Flight & Weapons Controls -->
+  <div id="mobileControls">
+    <div id="joypad">
+      <div class="stickBase"></div>
+      <div class="stickKnob" id="stick"></div>
+    </div>
+    <div id="fireBtns">
+      <button id="btnRoll" class="fire-btn roll" type="button">ROLL</button>
+      <button id="btnMissile" class="fire-btn missile" type="button">
+        <span>MSL</span>
+        <small id="missileCount">3</small>
+      </button>
+      <button id="btnLaser" class="fire-btn laser" type="button">FIRE</button>
+    </div>
+  </div>
+
+  <div id="hint">Move / Stick / Tilt to Steer • Click / Space = Laser • M / Right-Click = Homing Salvo • Shift = Barrel Roll</div>
+
+  <!-- Launch Overlay -->
+  <div id="startOverlay" class="overlay" aria-modal="true" role="dialog">
+    <div class="card">
+      <div class="brand-tag">MOONSKAI GAME ENGINE • RUNTIME EDITION</div>
+      <h1 id="titleHeading">NEON STAR RUN</h1>
+      <p class="subtitle">Articulated 3D Enemy Craft &amp; Void Leviathans • Tactical Visor HUD • 3 Switchable Worlds</p>
+
+      <div class="picker-group">
+        <div class="picker-lbl">WORLD THEME</div>
+        <div class="chip-row" id="skinRow">
+          <button class="chip active" data-skin="neon" type="button">⚡ Neon Star Run</button>
+          <button class="chip" data-skin="canyon" type="button">🔥 Canyon Viper</button>
+          <button class="chip" data-skin="prism" type="button">✦ Solaris Prism</button>
+        </div>
+      </div>
+
+      <div class="picker-group">
+        <div class="picker-lbl">HOSTILE ROSTER</div>
+        <div class="chip-row" id="rosterRow">
+          <button class="chip active" data-roster="mixed" type="button">Fleet + Void Creatures</button>
+          <button class="chip" data-roster="craft" type="button">Enemy Craft Only</button>
+          <button class="chip" data-roster="bio" type="button">Bio-Leviathan Swarm</button>
+        </div>
+      </div>
+
+      <div class="launch-row">
+        <button id="btnStart" class="btn-launch" type="button" autofocus>LAUNCH SORTIE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pauseOverlay" class="overlay" style="display:none">
+    <div class="card compact">
+      <h2>FLIGHT PAUSED</h2>
+      <div class="launch-row">
+        <button id="btnResume" class="btn-launch" type="button">RESUME</button>
+        <button id="btnRestart" class="t-btn lg" type="button">RESTART</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameOverOverlay" class="overlay" style="display:none">
+    <div class="card compact">
+      <div class="brand-tag warn">HULL INTEGRITY LOST</div>
+      <h2>SORTIE ENDED</h2>
+      <p class="subtitle">Final Score: <b id="finalScore">0</b> • Best: <b id="finalBest">0</b></p>
+      <div class="launch-row">
+        <button id="btnRetry" class="btn-launch" type="button">FLY AGAIN</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="err"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

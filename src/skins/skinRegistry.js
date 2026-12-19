@@ -1,0 +1,76 @@
+/**
+ * Moonskai Skinnable Rail-Shooter Theme Registry
+ * Swap visuals, PBR textures, skyboxes, lighting, laser colors, and enemy palettes
+ * with 1 config object to spin off brand-new games from the same rock-solid engine!
+ */
+export const SKINS = {
+  neon: {
+    id: 'neon',
+    title: 'NEON STAR RUN',
+    accentCss: '#00e8ff',
+    reticleCss: '#ff3b6b',
+    fogColor: 0x050914,
+    fogNear: 120,
+    fogFar: 900,
+    hemiTop: 0x8ce8ff,
+    hemiBottom: 0x101830,
+    sunColor: 0x99f0ff,
+    bloomStrength: 0.68,
+    skyTexture: './assets/textures/sky_deep_nebula.jpg',
+    hullTexture: 'tex_starfighter_hull',
+    floorTexture: 'tex_cyber_trench_deck',
+    floorEmissive: 0x00d8ff,
+    floorEmissiveIntensity: 0.55,
+    thrusterColor: 0x00f6ff,
+    laserColor: 0x00ffff,
+    missileColor: 0xffb838,
+    enemyBoltColor: 0xff3b5c,
+    enemyPalette: [0xff6d00, 0xffd400, 0x00ff9d, 0xff3d8b, 0x7b61ff]
+  },
+  canyon: {
+    id: 'canyon',
+    title: 'CANYON VIPER',
+    accentCss: '#ff9e3d',
+    reticleCss: '#ff4b24',
+    fogColor: 0x241009,
+    fogNear: 95,
+    fogFar: 780,
+    hemiTop: 0xffc088,
+    hemiBottom: 0x4a1608,
+    sunColor: 0xff9a48,
+    bloomStrength: 0.58,
+    skyTexture: './assets/textures/sky_deep_nebula.jpg',
+    hullTexture: 'tex_riveted_steel',
+    floorTexture: 'tex_volcanic_lava',
+    floorEmissive: 0xff4510,
+    floorEmissiveIntensity: 1.15,
+    thrusterColor: 0xff7824,
+    laserColor: 0xffd452,
+    missileColor: 0xff5a24,
+    enemyBoltColor: 0xff4824,
+    enemyPalette: [0x998a7d, 0xc96c32, 0x6b6058, 0xd44b24, 0xa89274]
+  },
+  prism: {
+    id: 'prism',
+    title: 'SOLARIS PRISM',
+    accentCss: '#7af5ff',
+    reticleCss: '#d48cff',
+    fogColor: 0x111a34,
+    fogNear: 120,
+    fogFar: 920,
+    hemiTop: 0xfff0d4,
+    hemiBottom: 0x263868,
+    sunColor: 0xffe4a8,
+    bloomStrength: 0.62,
+    skyTexture: './assets/textures/sky_starlit_prism.jpg',
+    hullTexture: 'tex_prism_glass',
+    floorTexture: 'tex_prism_glass',
+    floorEmissive: 0x45d8ff,
+    floorEmissiveIntensity: 0.42,
+    thrusterColor: 0xffe48a,
+    laserColor: 0xffe48a,
+    missileColor: 0xd085ff,
+    enemyBoltColor: 0xff6bd6,
+    enemyPalette: [0x6ef4ff, 0xc878ff, 0xffe48a, 0x56f0a5, 0x76a6ff]
+  }
+};
