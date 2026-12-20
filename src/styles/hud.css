@@ -4,8 +4,10 @@
   --accent2: #ff38c8;
   --warn: #ff3358;
   --gold: #ffbe3b;
-  --panel: rgba(5, 11, 24, 0.58);
-  --border: rgba(0, 232, 255, 0.28);
+  --panel: rgba(6, 12, 24, 0.72);
+  --metal-hi: #25344d;
+  --metal-lo: #0c1322;
+  --border: rgba(0, 232, 255, 0.34);
 }
 
 * {
@@ -19,7 +21,7 @@
 html, body {
   height: 100%;
   margin: 0;
-  background: #040710;
+  background: #03060e;
   color: var(--fg);
   font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
   overflow: hidden;
@@ -30,13 +32,19 @@ html, body {
 #host { position: fixed; inset: 0; overflow: hidden; }
 canvas#game { display: block; width: 100%; height: 100%; touch-action: none; }
 
+/* Subtle Cockpit Glass Vignette */
+#canopyVignette {
+  position: absolute; inset: 0; pointer-events: none; z-index: 42;
+  background: radial-gradient(ellipse at 50% 44%, transparent 56%, rgba(3, 8, 18, 0.52) 100%);
+}
+
 #damageFlash {
   position: absolute; inset: 0; pointer-events: none; z-index: 45;
   box-shadow: inset 0 0 95px rgba(255, 35, 70, 0);
   transition: box-shadow 0.14s ease-out;
 }
 #damageFlash.active {
-  box-shadow: inset 0 0 120px rgba(255, 35, 70, 0.72);
+  box-shadow: inset 0 0 130px rgba(255, 35, 70, 0.78);
 }
 
 /* Top-Left Telemetry Cluster */
@@ -49,27 +57,27 @@ canvas#game { display: block; width: 100%; height: 100%; touch-action: none; }
 }
 .stat-strip { display: flex; gap: 6px; pointer-events: none; }
 .stat-box {
-  background: var(--panel);
+  background: linear-gradient(180deg, rgba(14, 24, 44, 0.82), rgba(5, 10, 22, 0.86));
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);
-  border-radius: 6px;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
   padding: 4px 10px;
   backdrop-filter: blur(6px);
   display: flex; flex-direction: column;
-  min-width: 72px;
+  min-width: 70px;
 }
 .stat-box.combo-box { border-left-color: var(--gold); }
 .stat-box.combo-box.hot {
-  border-color: rgba(255, 190, 59, 0.7);
-  box-shadow: 0 0 14px rgba(255, 190, 59, 0.35);
+  border-color: rgba(255, 190, 59, 0.78);
+  box-shadow: 0 0 16px rgba(255, 190, 59, 0.42);
 }
-.stat-lbl { font-size: 9px; letter-spacing: 1.2px; opacity: 0.7; font-weight: 700; }
+.stat-lbl { font-size: 9px; letter-spacing: 1.2px; opacity: 0.72; font-weight: 800; }
 .stat-val { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.15; }
 
 .phase-strip {
   display: inline-flex; align-items: center; gap: 6px;
-  background: var(--panel); border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 999px; padding: 3px 10px; width: fit-content;
+  background: var(--panel); border: 1px solid rgba(255,255,255,0.14);
+  border-radius: 4px; padding: 3px 10px; width: fit-content;
   font-size: 10px; font-weight: 800; letter-spacing: 1px;
   pointer-events: none;
 }
@@ -80,27 +88,30 @@ canvas#game { display: block; width: 100%; height: 100%; touch-action: none; }
 
 #topBtns { display: flex; gap: 5px; flex-wrap: wrap; }
 .t-btn {
-  appearance: none; border: 1px solid rgba(255,255,255,0.18);
-  border-radius: 8px; padding: 5px 9px;
-  background: rgba(8, 16, 32, 0.68); color: var(--fg);
+  appearance: none; border: 1px solid rgba(255,255,255,0.2);
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  padding: 5px 9px;
+  background: linear-gradient(180deg, rgba(18, 30, 52, 0.84), rgba(7, 13, 26, 0.9));
+  color: var(--fg);
   font-size: 10px; font-weight: 800; letter-spacing: 0.7px;
-  cursor: pointer; backdrop-filter: blur(6px);
+  cursor: pointer;
 }
 .t-btn.accent {
-  border-color: rgba(0, 232, 255, 0.55);
+  border-color: rgba(0, 232, 255, 0.6);
   color: #9bf6ff;
 }
 .t-btn.lg { padding: 11px 18px; font-size: 12px; }
-.t-btn:active { transform: scale(0.96); }
+.t-btn:active { transform: scale(0.95); }
 
-/* Boss Health Bar & Warning (Cleanly positioned — zero overlap!) */
+/* Boss Health Bar & Warning */
 #bossBarWrap {
   position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top));
   transform: translateX(-50%) translateY(-14px);
   width: min(340px, 46vw);
-  background: rgba(16, 4, 14, 0.82);
-  border: 1px solid rgba(255, 56, 120, 0.6);
-  border-radius: 8px; padding: 6px 12px;
+  background: rgba(16, 4, 14, 0.86);
+  border: 1px solid rgba(255, 56, 120, 0.65);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 10px);
+  padding: 6px 12px;
   z-index: 62; pointer-events: none;
   opacity: 0; transition: opacity 0.25s, transform 0.25s;
 }
@@ -110,19 +121,19 @@ canvas#game { display: block; width: 100%; height: 100%; touch-action: none; }
   font-size: 11px; font-weight: 900; letter-spacing: 1px; margin-bottom: 4px;
 }
 #bossClass { font-size: 9px; color: #ff6be0; }
-.boss-track { height: 7px; background: rgba(255,255,255,0.12); border-radius: 99px; overflow: hidden; }
+.boss-track { height: 7px; background: rgba(255,255,255,0.12); border-radius: 2px; overflow: hidden; }
 #bossHpFill {
   height: 100%; width: 100%;
   background: linear-gradient(90deg, #ff2a55, #ff42c8);
-  box-shadow: 0 0 10px rgba(255, 42, 85, 0.8);
+  box-shadow: 0 0 10px rgba(255, 42, 85, 0.85);
   transition: width 0.08s linear;
 }
 
 #warningBanner {
   position: absolute; left: 50%; top: 76px; transform: translateX(-50%);
-  padding: 6px 16px; border-radius: 6px;
-  background: rgba(255, 30, 68, 0.26);
-  border: 1px solid rgba(255, 50, 90, 0.78);
+  padding: 6px 16px; border-radius: 4px;
+  background: rgba(255, 30, 68, 0.28);
+  border: 1px solid rgba(255, 50, 90, 0.82);
   color: #ffdce4; font-size: 11px; font-weight: 900; letter-spacing: 1.8px;
   z-index: 64; pointer-events: none; white-space: nowrap;
   opacity: 0; transition: opacity 0.2s;
@@ -140,26 +151,26 @@ canvas#game { display: block; width: 100%; height: 100%; touch-action: none; }
 }
 .radar-frame {
   position: relative; width: 112px; height: 112px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(0, 32, 48, 0.72), rgba(4, 10, 22, 0.86));
-  border: 1.5px solid rgba(0, 232, 255, 0.45);
-  box-shadow: 0 0 18px rgba(0, 232, 255, 0.2), inset 0 0 16px rgba(0, 232, 255, 0.12);
+  background: radial-gradient(circle, rgba(0, 34, 52, 0.78), rgba(4, 10, 22, 0.92));
+  border: 2px solid rgba(0, 232, 255, 0.5);
+  box-shadow: 0 0 20px rgba(0, 232, 255, 0.24), inset 0 0 16px rgba(0, 232, 255, 0.14);
   overflow: hidden;
 }
 #radarCanvas { display: block; width: 100%; height: 100%; }
 .radar-lbl {
   position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
-  font-size: 8px; letter-spacing: 1.4px; font-weight: 800; color: var(--accent); opacity: 0.78;
+  font-size: 8px; letter-spacing: 1.4px; font-weight: 800; color: var(--accent); opacity: 0.82;
 }
 #killfeed { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .kf-item {
-  background: rgba(5, 11, 24, 0.65); border-right: 2px solid var(--accent);
-  padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 800; letter-spacing: 0.6px;
+  background: rgba(5, 11, 24, 0.74); border-right: 2px solid var(--accent);
+  padding: 2px 8px; border-radius: 3px; font-size: 10px; font-weight: 800; letter-spacing: 0.6px;
 }
 .kf-pts { color: var(--gold); margin-right: 4px; }
 
 /* Center Curved Visor Telemetry Arcs + Reticle */
 #visorCenter {
-  position: absolute; left: 50%; top: 48%;
+  position: absolute; left: 50%; top: 45%;
   transform: translate(-50%, -50%);
   width: 260px; height: 220px;
   pointer-events: none; z-index: 50;
@@ -182,11 +193,11 @@ canvas#game { display: block; width: 100%; height: 100%; touch-action: none; }
 .r-lbl.sh { color: #7ea8ff; margin-top: 4px; }
 
 .pip-col { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
-.m-pip { width: 8px; height: 14px; border-radius: 3px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,190,59,0.35); }
+.m-pip { width: 8px; height: 14px; border-radius: 2px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,190,59,0.35); }
 .m-pip.ready { background: linear-gradient(180deg, #ffe066, #ff8824); box-shadow: 0 0 8px rgba(255, 160, 40, 0.85); }
 
-#reticle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 32px; height: 32px; }
-.ret-ring { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(0, 232, 255, 0.85); box-shadow: 0 0 10px rgba(0, 232, 255, 0.45); }
+#reticle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; }
+.ret-ring { position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(0, 232, 255, 0.88); box-shadow: 0 0 10px rgba(0, 232, 255, 0.45); }
 .ret-dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; transform: translate(-50%, -50%); border-radius: 50%; background: #ff3b6b; box-shadow: 0 0 8px #ff3b6b; }
 
 #hitmarker { position: absolute; left: 50%; top: 50%; width: 28px; height: 28px; transform: translate(-50%, -50%) scale(0.75); opacity: 0; transition: opacity 0.08s, transform 0.08s; }
@@ -198,69 +209,219 @@ canvas#game { display: block; width: 100%; height: 100%; touch-action: none; }
 #hitmarker .bl { left: 2px; bottom: 5px; transform: rotate(-45deg); }
 #hitmarker .br { right: 2px; bottom: 5px; transform: rotate(45deg); }
 
-/* 3D-to-2D Dynamic Target Lock-On Bracket */
-#lockBracket { position: absolute; left: 0; top: 0; width: 72px; height: 72px; pointer-events: none; z-index: 52; opacity: 0; transition: opacity 0.08s; will-change: transform; }
+/* Minimalist 3D-to-2D Target Lock-On Brackets (Zero floating card!) */
+#lockBracket { position: absolute; left: 0; top: 0; width: 64px; height: 64px; pointer-events: none; z-index: 52; opacity: 0; transition: opacity 0.08s; will-change: transform; }
 .lb-corners {
-  position: absolute; inset: 0; border: 2px solid var(--gold); border-radius: 8px;
+  position: absolute; inset: 0; border: 2px solid var(--gold); border-radius: 6px;
   box-shadow: 0 0 12px rgba(255, 190, 59, 0.55);
-  clip-path: polygon(0 0, 28% 0, 28% 100%, 0 100%, 0 72%, 100% 72%, 100% 100%, 72% 100%, 72% 0, 100% 0, 100% 28%, 0 28%);
+  clip-path: polygon(0 0, 26% 0, 26% 100%, 0 100%, 0 74%, 100% 74%, 100% 100%, 74% 100%, 74% 0, 100% 0, 100% 26%, 0 26%);
 }
-#lockBracket.bio .lb-corners { border-color: #ff42d4; box-shadow: 0 0 14px rgba(255, 66, 212, 0.65); }
-.lb-info { position: absolute; left: 50%; top: 76px; transform: translateX(-50%); white-space: nowrap; text-align: center; background: rgba(4, 10, 22, 0.72); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 5px; padding: 2px 7px; }
-#lockName { font-size: 9px; font-weight: 900; letter-spacing: 0.8px; color: #fff; }
-#lockMeta { font-size: 8px; font-weight: 700; opacity: 0.75; }
-.lb-hp { height: 3px; background: rgba(255,255,255,0.16); border-radius: 2px; margin-top: 2px; overflow: hidden; }
-#lockHpFill { height: 100%; width: 100%; background: var(--gold); }
-#lockBracket.bio #lockHpFill { background: #ff42d4; }
+#lockBracket.bio .lb-corners { border-color: #ff42d4; box-shadow: 0 0 14px rgba(255, 66, 212, 0.72); }
 
-/* Mobile Flight & Weapons Controls */
+/* Diegetic Ship-Interior Lower Cockpit Instrument Deck (Gauges, LEDs & Target-ID Monitor) */
+#cockpitDeck {
+  position: absolute;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 7px 12px;
+  background: linear-gradient(180deg, rgba(24, 34, 54, 0.88), rgba(8, 13, 24, 0.95));
+  border: 1.5px solid rgba(110, 175, 225, 0.38);
+  border-top: 2px solid rgba(0, 232, 255, 0.65);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%, 0 16px);
+  box-shadow: 0 -6px 26px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  z-index: 62;
+  pointer-events: none;
+}
+
+.deck-panel.left-gauges {
+  display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  width: 148px;
+  padding-right: 8px;
+  border-right: 1px solid rgba(0, 232, 255, 0.2);
+}
+
+.led-bank { display: flex; justify-content: space-between; gap: 3px; margin-bottom: 2px; }
+.led {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 7.5px; font-weight: 900; letter-spacing: 0.6px; color: rgba(200, 230, 255, 0.52);
+}
+.led i {
+  display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: rgba(120, 150, 180, 0.25); border: 1px solid rgba(255,255,255,0.2);
+}
+.led.on { color: #b8faff; }
+.led.on i { background: #00ffbb; box-shadow: 0 0 7px #00ffbb; }
+.led.alert { color: #ff99aa; }
+.led.alert i { background: #ff2a55; box-shadow: 0 0 9px #ff2a55; }
+
+.gauge-row { display: flex; align-items: center; gap: 6px; }
+.g-lbl { width: 40px; font-size: 8px; font-weight: 900; letter-spacing: 0.7px; color: rgba(190, 225, 255, 0.75); }
+.g-track {
+  flex: 1; height: 6px; background: rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255,255,255,0.14); border-radius: 2px; overflow: hidden;
+}
+.g-fill { height: 100%; transition: width 0.08s linear; }
+.g-fill.cyan { background: linear-gradient(90deg, #0088cc, #00f6ff); box-shadow: 0 0 6px #00f6ff; }
+.g-fill.blue { background: linear-gradient(90deg, #3460ff, #7cc8ff); box-shadow: 0 0 6px #6aa8ff; }
+.g-fill.amber { background: linear-gradient(90deg, #ff8822, #ffe066); box-shadow: 0 0 6px #ffaa33; }
+
+/* Dedicated Ship Target-ID / Bio-Scanner CRT Monitor */
+.deck-monitor {
+  width: 190px;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 232, 255, 0.04) 0px, rgba(0, 232, 255, 0.04) 1px, transparent 1px, transparent 3px),
+    radial-gradient(circle at 50% 30%, rgba(0, 42, 64, 0.85), rgba(3, 10, 20, 0.96));
+  border: 1.5px solid rgba(0, 232, 255, 0.38);
+  border-radius: 5px;
+  padding: 5px 8px;
+  box-shadow: inset 0 0 14px rgba(0, 232, 255, 0.16);
+}
+.deck-monitor.locked { border-color: rgba(255, 190, 59, 0.85); box-shadow: inset 0 0 16px rgba(255, 190, 59, 0.22); }
+.deck-monitor.bio { border-color: rgba(255, 66, 212, 0.88); box-shadow: inset 0 0 16px rgba(255, 66, 212, 0.26); }
+
+.mon-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+.mon-title { font-size: 7.5px; font-weight: 900; letter-spacing: 1.2px; color: var(--accent); }
+.mon-tag {
+  font-size: 7.5px; font-weight: 900; letter-spacing: 0.9px; padding: 1px 5px;
+  border-radius: 2px; background: rgba(0, 232, 255, 0.18); color: #9bf6ff;
+}
+.deck-monitor.locked .mon-tag { background: rgba(255, 190, 59, 0.24); color: #ffe07a; }
+.deck-monitor.bio .mon-tag { background: rgba(255, 66, 212, 0.26); color: #ff9ee8; }
+
+.mon-name { font-size: 11px; font-weight: 900; letter-spacing: 0.8px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mon-sub { display: flex; justify-content: space-between; font-size: 8.5px; font-weight: 800; color: rgba(190, 230, 255, 0.78); margin: 2px 0 4px; }
+.mon-dist { color: var(--gold); font-variant-numeric: tabular-nums; }
+.mon-hp-track { height: 4px; background: rgba(255,255,255,0.12); border-radius: 2px; overflow: hidden; }
+#monHpFill { height: 100%; width: 0%; background: var(--gold); transition: width 0.08s linear; }
+.deck-monitor.bio #monHpFill { background: #ff42d4; }
+
+/* Flight & Weapons Controls: Machined Octagonal HOTAS Gimbal + Photon-Racer Tactical Switch Deck */
 #mobileControls { position: absolute; inset: 0; pointer-events: none; z-index: 70; }
+
 #joypad {
   position: absolute;
   left: max(12px, env(safe-area-inset-left));
-  bottom: max(18px, env(safe-area-inset-bottom));
-  width: min(34vw, 152px); aspect-ratio: 1 / 1;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: min(32vw, 146px); aspect-ratio: 1 / 1;
   pointer-events: auto;
-  background: rgba(0, 232, 255, 0.06);
-  border: 1px solid rgba(0, 232, 255, 0.25);
-  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, rgba(12, 26, 46, 0.72), rgba(5, 10, 22, 0.92));
+  border: 2px solid rgba(0, 232, 255, 0.48);
+  clip-path: polygon(22% 0%, 78% 0%, 100% 22%, 100% 78%, 78% 100%, 22% 100%, 0% 78%, 0% 22%);
+  box-shadow: inset 0 0 22px rgba(0, 232, 255, 0.22), 0 8px 22px rgba(0, 0, 0, 0.65);
 }
-.stickBase { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 48%; aspect-ratio: 1 / 1; border-radius: 50%; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.2); }
-.stickKnob { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34%; aspect-ratio: 1 / 1; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(160, 250, 255, 0.85), rgba(0, 180, 220, 0.25)); border: 1.5px solid rgba(0, 232, 255, 0.65); box-shadow: 0 0 12px rgba(0, 232, 255, 0.45); }
+.gimbal-ring {
+  position: absolute; inset: 14%;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(0, 232, 255, 0.38);
+  pointer-events: none;
+}
+.g-chev {
+  position: absolute; font-size: 8px; color: rgba(0, 232, 255, 0.62); pointer-events: none;
+  text-shadow: 0 0 6px rgba(0, 232, 255, 0.7);
+}
+.g-chev.up { top: 5px; left: 50%; transform: translateX(-50%); }
+.g-chev.dn { bottom: 13px; left: 50%; transform: translateX(-50%); }
+.g-chev.lt { left: 6px; top: 50%; transform: translateY(-50%); }
+.g-chev.rt { right: 6px; top: 50%; transform: translateY(-50%); }
+.gimbal-lbl {
+  position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
+  font-size: 7px; font-weight: 900; letter-spacing: 1.4px; color: rgba(160, 235, 255, 0.68);
+  pointer-events: none;
+}
+.stickBase {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 44%; aspect-ratio: 1 / 1;
+  background: radial-gradient(circle, #18263d, #09101d);
+  border: 1.5px solid rgba(140, 210, 255, 0.35);
+  clip-path: polygon(25% 0%, 75% 0%, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0% 75%, 0% 25%);
+}
+.stickKnob {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 36%; aspect-ratio: 1 / 1;
+  background: linear-gradient(145deg, #4b6587, #162236);
+  border: 2px solid #00f0ff;
+  clip-path: polygon(25% 0%, 75% 0%, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0% 75%, 0% 25%);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.55), inset 0 2px 4px rgba(255,255,255,0.35);
+  display: grid; place-items: center;
+}
+.knob-core {
+  width: 42%; height: 42%; border-radius: 50%;
+  background: radial-gradient(circle, #ffffff, #00e8ff);
+  box-shadow: 0 0 10px #00f0ff;
+}
 
+/* Photon-Racer Style Chamfered Industrial Tactical Switch Deck */
 #fireBtns {
   position: absolute;
-  right: max(14px, env(safe-area-inset-right));
-  bottom: max(18px, env(safe-area-inset-bottom));
-  display: flex; flex-direction: column; gap: 10px; pointer-events: auto;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+  pointer-events: auto;
 }
-.fire-btn {
-  width: 62px; height: 62px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.35);
-  font-weight: 900; font-size: 11px; letter-spacing: 0.7px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,0.45);
-}
-.fire-btn:active { transform: scale(0.93); }
-.fire-btn.laser { background: linear-gradient(180deg, #88fff8, #00c8ff); color: #05131c; }
-.fire-btn.missile { background: linear-gradient(180deg, #ffd85e, #ff7a24); color: #1c0b04; }
-.fire-btn.missile small { font-size: 10px; opacity: 0.85; }
-.fire-btn.roll { width: 54px; height: 54px; align-self: flex-end; background: linear-gradient(180deg, #c280ff, #6b35ff); color: #fff; font-size: 10px; }
 
-#hint { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 11px; opacity: 0.65; white-space: nowrap; z-index: 55; pointer-events: none; }
+.pr-switch {
+  appearance: none;
+  width: 118px;
+  padding: 7px 11px;
+  border: 1.5px solid rgba(130, 195, 255, 0.38);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  background: linear-gradient(180deg, rgba(24, 38, 62, 0.92), rgba(8, 14, 28, 0.96));
+  color: #eaf6ff;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.08s, filter 0.08s;
+}
+.pr-switch:active { transform: scale(0.95) translateY(1px); filter: brightness(1.25); }
+
+.sw-top {
+  width: 100%; display: flex; align-items: center; gap: 5px;
+  font-size: 8px; font-weight: 900; letter-spacing: 1px; opacity: 0.8;
+}
+.sw-top b { margin-left: auto; color: #ffe066; }
+.sw-led { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.sw-main { font-size: 11px; font-weight: 900; letter-spacing: 1px; line-height: 1.1; }
+
+.pr-switch.roll { width: 108px; border-color: rgba(176, 114, 255, 0.65); }
+.pr-switch.roll .sw-led { background: #c084ff; box-shadow: 0 0 8px #c084ff; }
+.sw-bar { width: 100%; height: 3px; background: rgba(255,255,255,0.14); border-radius: 2px; overflow: hidden; margin-top: 2px; }
+.sw-bar i { display: block; height: 100%; background: linear-gradient(90deg, #9a55ff, #ffe066); }
+
+.pr-switch.missile { border-color: rgba(255, 165, 50, 0.72); }
+.pr-switch.missile .sw-led { background: #ffaa2b; box-shadow: 0 0 8px #ffaa2b; }
+.sw-pips { display: flex; gap: 4px; width: 100%; margin-top: 2px; }
+.sw-pips i { flex: 1; height: 4px; border-radius: 1px; background: rgba(255,255,255,0.14); }
+.sw-pips i.ready { background: linear-gradient(90deg, #ff8822, #ffe066); box-shadow: 0 0 6px #ffaa33; }
+
+.pr-switch.laser {
+  width: 126px; padding: 10px 12px;
+  border-color: rgba(0, 240, 255, 0.85);
+  background: linear-gradient(180deg, rgba(0, 128, 175, 0.88), rgba(6, 28, 52, 0.96));
+  box-shadow: 0 0 18px rgba(0, 232, 255, 0.34), inset 0 1px 0 rgba(255,255,255,0.28);
+}
+.pr-switch.laser .sw-led { background: #00fff0; box-shadow: 0 0 9px #00fff0; }
+.pr-switch.laser .sw-main { font-size: 12px; color: #ffffff; text-shadow: 0 0 8px rgba(0, 240, 255, 0.8); }
+
+#hint { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); font-size: 10px; opacity: 0.55; white-space: nowrap; z-index: 55; pointer-events: none; display: none; }
+@media (min-width: 960px) { #hint { display: block; } }
 
 /* Overlays */
-.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(3, 7, 16, 0.62); backdrop-filter: blur(8px); z-index: 100; padding: 16px; }
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(3, 7, 16, 0.65); backdrop-filter: blur(8px); z-index: 100; padding: 16px; }
 .card {
-  background: linear-gradient(180deg, rgba(12, 24, 48, 0.92), rgba(5, 11, 24, 0.94));
-  border: 1px solid rgba(0, 232, 255, 0.35); border-radius: 18px; padding: 24px 26px;
+  background: linear-gradient(180deg, rgba(14, 26, 52, 0.94), rgba(5, 11, 24, 0.96));
+  border: 1.5px solid rgba(0, 232, 255, 0.42); border-radius: 16px; padding: 24px 26px;
   text-align: center; width: min(520px, 94vw);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65), 0 0 32px rgba(0, 232, 255, 0.14);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.7), 0 0 32px rgba(0, 232, 255, 0.16);
 }
 .card.compact { width: min(360px, 90vw); }
 .brand-tag { display: inline-block; font-size: 10px; font-weight: 900; letter-spacing: 1.8px; color: var(--accent); margin-bottom: 6px; }
 .brand-tag.warn { color: var(--warn); }
 .card h1, .card h2 { margin: 0 0 6px; letter-spacing: 1.5px; }
-.subtitle { margin: 0 0 16px; font-size: 13px; opacity: 0.82; line-height: 1.4; }
+.subtitle { margin: 0 0 16px; font-size: 13px; opacity: 0.84; line-height: 1.4; }
 
 .picker-group { margin: 12px 0; }
 .picker-lbl { font-size: 10px; font-weight: 800; letter-spacing: 1.4px; opacity: 0.68; margin-bottom: 6px; }
@@ -269,25 +430,36 @@ canvas#game { display: block; width: 100%; height: 100%; touch-action: none; }
 .chip.active { background: rgba(0, 232, 255, 0.22); border-color: var(--accent); color: #fff; box-shadow: 0 0 14px rgba(0, 232, 255, 0.32); }
 
 .launch-row { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
-.btn-launch { appearance: none; border: 0; border-radius: 12px; padding: 12px 28px; font-size: 14px; font-weight: 900; letter-spacing: 1.4px; color: #04131c; background: linear-gradient(180deg, #7cf8ff, #00d2ff); box-shadow: 0 6px 22px rgba(0, 210, 255, 0.42); cursor: pointer; }
+.btn-launch { appearance: none; border: 0; border-radius: 10px; padding: 12px 28px; font-size: 14px; font-weight: 900; letter-spacing: 1.4px; color: #04131c; background: linear-gradient(180deg, #7cf8ff, #00d2ff); box-shadow: 0 6px 22px rgba(0, 210, 255, 0.42); cursor: pointer; }
 .btn-launch:active { transform: scale(0.97); }
 
 #err { position: fixed; left: 8px; bottom: 8px; max-width: 92%; background: #220008; padding: 8px 10px; color: #fbb; border: 1px solid #a33; border-radius: 8px; font: 12px/1.3 monospace; display: none; z-index: 99999; white-space: pre-wrap; }
 
-/* Portrait Mobile Zero-Overlap Fix for Boss Bar & Warning Banner */
+/* Portrait Mobile Responsive Layout — Zero Overlap Between Cockpit Deck, HOTAS & Switches */
 @media (max-width: 720px) {
-  #hint { display: none; }
-  .radar-frame { width: 84px; height: 84px; }
-  #visorCenter { width: 205px; height: 175px; }
-  .stat-box { min-width: 56px; padding: 3px 7px; }
+  .radar-frame { width: 82px; height: 82px; }
+  #visorCenter { width: 198px; height: 170px; top: 43%; }
+  .stat-box { min-width: 54px; padding: 3px 6px; }
   .stat-val { font-size: 13px; }
   #bossBarWrap {
-    top: calc(max(10px, env(safe-area-inset-top)) + 106px);
-    width: min(290px, 84vw);
+    top: calc(max(10px, env(safe-area-inset-top)) + 104px);
+    width: min(285px, 84vw);
   }
   #warningBanner {
-    top: calc(max(10px, env(safe-area-inset-top)) + 154px);
-    font-size: 10px;
-    padding: 5px 12px;
+    top: calc(max(10px, env(safe-area-inset-top)) + 150px);
+    font-size: 10px; padding: 5px 12px;
   }
+  /* Compact portrait cockpit monitor sits cleanly above HOTAS & Switches */
+  #cockpitDeck {
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 148px);
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .deck-panel.left-gauges { width: 112px; padding-right: 6px; }
+  .deck-monitor { width: 148px; padding: 4px 6px; }
+  .mon-name { font-size: 10px; }
+  #joypad { width: 122px; }
+  .pr-switch { width: 104px; padding: 6px 9px; }
+  .pr-switch.roll { width: 96px; }
+  .pr-switch.laser { width: 112px; padding: 9px 10px; }
 }

@@ -1,7 +1,9 @@
 /**
- * Brand-New Tactical Starfighter HUD Controller
- * Drives curved Hull/Shield/Roll telemetry arcs, live 60fps Canvas Radar Minimap,
- * 3D-to-2D Dynamic Target Lock-On brackets, Boss Health Bar, Hitmarkers & Killfeed.
+ * ASTERBATTLE v5 — Diegetic Starfighter Cockpit HUD Controller (tacticalHud.js)
+ * Drives curved Hull/Shield/Roll arcs, live 60fps Radar Minimap,
+ * minimalist 3D-to-2D Lock-On Brackets (NO floating creature cards!),
+ * dedicated Cockpit Target-ID Scanner Monitor, Analog/Digital Cockpit Gauges,
+ * Status LED Bank, Boss Bar, Hitmarkers & Killfeed.
  */
 import * as THREE from 'three';
 
@@ -23,13 +25,33 @@ export class TacticalHud {
       document.getElementById('mPip1'),
       document.getElementById('mPip2')
     ];
+    this.switchPips = [
+      document.getElementById('swPip0'),
+      document.getElementById('swPip1'),
+      document.getElementById('swPip2')
+    ];
     this.btnMissileCount = document.getElementById('missileCount');
+    this.rollBarFill = document.getElementById('rollBarFill');
 
-    // Dynamic target lock-on bracket
+    // Minimalist 3D-to-2D Target Lock-On Brackets (no floating card!)
     this.lockEl = document.getElementById('lockBracket');
-    this.lockName = document.getElementById('lockName');
-    this.lockMeta = document.getElementById('lockMeta');
-    this.lockHpFill = document.getElementById('lockHpFill');
+
+    // Dedicated Cockpit Display Monitor (Target-ID / Bio-Scanner)
+    this.monWrap = document.getElementById('targetMonitor');
+    this.monName = document.getElementById('monName');
+    this.monClass = document.getElementById('monClass');
+    this.monDist = document.getElementById('monDist');
+    this.monHpFill = document.getElementById('monHpFill');
+    this.monTag = document.getElementById('monTag');
+
+    // Cockpit Dashboard Gauges & Status LEDs
+    this.gaugeThrust = document.getElementById('gaugeThrust');
+    this.gaugeShield = document.getElementById('gaugeShield');
+    this.gaugeHeat = document.getElementById('gaugeHeat');
+    this.ledShld = document.getElementById('ledShld');
+    this.ledLock = document.getElementById('ledLock');
+    this.ledRoll = document.getElementById('ledRoll');
+    this.ledWarn = document.getElementById('ledWarn');
 
     // Boss bar & warning
     this.bossBarWrap = document.getElementById('bossBarWrap');
@@ -51,10 +73,10 @@ export class TacticalHud {
     this._hitTimer = 0;
     this._dmgTimer = 0;
     this._warnTimer = 0;
-    this._arcLen = 157; // matches SVG stroke-dasharray
+    this._arcLen = 157;
   }
 
-  updateStats({ score, best, combo, phaseName, hp, maxHp, shield, maxShield, rollReadyPct, missiles }) {
+  updateStats({ score, best, combo, phaseName, hp, maxHp, shield, maxShield, rollReadyPct, missiles, heat = 0, rolling = false }) {
     if (this.scoreEl) this.scoreEl.textContent = Math.floor(score).toLocaleString();
     if (this.bestEl) this.bestEl.textContent = Math.floor(best).toLocaleString();
     if (this.comboEl) {
@@ -81,13 +103,20 @@ export class TacticalHud {
     if (this.shieldText) this.shieldText.textContent = `${Math.ceil(shFrac * 100)}%`;
 
     for (let i = 0; i < this.missilePips.length; i++) {
-      if (this.missilePips[i]) {
-        this.missilePips[i].classList.toggle('ready', i < missiles);
-      }
+      if (this.missilePips[i]) this.missilePips[i].classList.toggle('ready', i < missiles);
+      if (this.switchPips[i]) this.switchPips[i].classList.toggle('ready', i < missiles);
     }
-    if (this.btnMissileCount) {
-      this.btnMissileCount.textContent = String(missiles);
-    }
+    if (this.btnMissileCount) this.btnMissileCount.textContent = `x${missiles}`;
+    if (this.rollBarFill) this.rollBarFill.style.width = `${Math.round(rlFrac * 100)}%`;
+
+    // Drive Cockpit Dashboard Gauges & Status LEDs
+    if (this.gaugeThrust) this.gaugeThrust.style.width = `${rolling ? 100 : 78 + Math.round(Math.sin(performance.now() * 0.008) * 6)}%`;
+    if (this.gaugeShield) this.gaugeShield.style.width = `${Math.round(shFrac * 100)}%`;
+    if (this.gaugeHeat) this.gaugeHeat.style.width = `${Math.round(Math.min(1, 0.14 + heat * 0.86) * 100)}%`;
+
+    if (this.ledShld) this.ledShld.classList.toggle('on', shFrac > 0.25);
+    if (this.ledRoll) this.ledRoll.classList.toggle('on', rlFrac >= 0.99 || rolling);
+    if (this.ledWarn) this.ledWarn.classList.toggle('alert', hpFrac < 0.4);
   }
 
   flashHit(isKill = false) {
@@ -123,11 +152,37 @@ export class TacticalHud {
   }
 
   updateTargetLock(target, camera, playerPos, viewportW, viewportH) {
-    if (!this.lockEl) return;
-    if (!target || target.dead) {
-      this.lockEl.style.opacity = '0';
+    const hasTarget = Boolean(target && !target.dead);
+    if (this.ledLock) this.ledLock.classList.toggle('on', hasTarget);
+
+    if (!hasTarget) {
+      if (this.lockEl) this.lockEl.style.opacity = '0';
+      if (this.monWrap) this.monWrap.classList.remove('locked', 'bio');
+      if (this.monName) this.monName.textContent = 'SCANNING SECTOR';
+      if (this.monClass) this.monClass.textContent = 'NO HOSTILE LOCK';
+      if (this.monDist) this.monDist.textContent = '--- M';
+      if (this.monTag) this.monTag.textContent = 'STBY';
+      if (this.monHpFill) this.monHpFill.style.width = '0%';
       return;
     }
+
+    const dist = Math.round(target.group.position.distanceTo(playerPos));
+    const hpPct = Math.max(0, Math.min(100, (target.hp / target.maxHp) * 100));
+    const isBio = target.spec.kind === 'creature';
+
+    // Update Cockpit Target-ID Display Monitor
+    if (this.monWrap) {
+      this.monWrap.classList.add('locked');
+      this.monWrap.classList.toggle('bio', isBio);
+    }
+    if (this.monName) this.monName.textContent = target.spec.name;
+    if (this.monClass) this.monClass.textContent = target.spec.cls;
+    if (this.monDist) this.monDist.textContent = `${dist}M`;
+    if (this.monTag) this.monTag.textContent = isBio ? 'BIO-SIG' : 'CRAFT';
+    if (this.monHpFill) this.monHpFill.style.width = `${hpPct}%`;
+
+    // Minimalist 3D-to-2D holographic corner reticle only
+    if (!this.lockEl) return;
     _proj.copy(target.group.position).project(camera);
     if (_proj.z > 1) {
       this.lockEl.style.opacity = '0';
@@ -135,15 +190,9 @@ export class TacticalHud {
     }
     const sx = (_proj.x * 0.5 + 0.5) * viewportW;
     const sy = (-_proj.y * 0.5 + 0.5) * viewportH;
-    const dist = Math.round(target.group.position.distanceTo(playerPos));
-    const hpPct = Math.max(0, Math.min(100, (target.hp / target.maxHp) * 100));
-
     this.lockEl.style.opacity = '1';
     this.lockEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%)`;
-    this.lockEl.classList.toggle('bio', target.spec.kind === 'creature');
-    if (this.lockName) this.lockName.textContent = target.spec.name;
-    if (this.lockMeta) this.lockMeta.textContent = `${target.spec.cls} • ${dist}M`;
-    if (this.lockHpFill) this.lockHpFill.style.width = `${hpPct}%`;
+    this.lockEl.classList.toggle('bio', isBio);
   }
 
   updateBossBar(boss) {
@@ -171,10 +220,8 @@ export class TacticalHud {
     const r = cx - 4;
 
     this.radarSweep = (this.radarSweep + dt * 2.4) % (Math.PI * 2);
-
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle concentric range rings
     ctx.strokeStyle = 'rgba(0, 232, 255, 0.22)';
     ctx.lineWidth = 1;
     for (const frac of [0.33, 0.66, 1.0]) {
@@ -182,16 +229,11 @@ export class TacticalHud {
       ctx.arc(cx, cy, r * frac, 0, Math.PI * 2);
       ctx.stroke();
     }
-
-    // Crosshairs
     ctx.beginPath();
-    ctx.moveTo(cx - r, cy);
-    ctx.lineTo(cx + r, cy);
-    ctx.moveTo(cx, cy - r);
-    ctx.lineTo(cx, cy + r);
+    ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy);
+    ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r);
     ctx.stroke();
 
-    // Sweeping scanner wedge
     const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
     grad.addColorStop(0, 'rgba(0, 232, 255, 0.28)');
     grad.addColorStop(1, 'rgba(0, 232, 255, 0.02)');
@@ -202,7 +244,6 @@ export class TacticalHud {
     ctx.closePath();
     ctx.fill();
 
-    // Player chevron at bottom-center of forward radar
     const py = cy + r * 0.55;
     ctx.fillStyle = accentCss;
     ctx.beginPath();
@@ -212,42 +253,29 @@ export class TacticalHud {
     ctx.closePath();
     ctx.fill();
 
-    // Enemy blips
     const maxRangeZ = 220;
-    const maxRangeX = 55;
+    const maxRangeX = 65;
     for (const e of enemies) {
       if (e.dead) continue;
       const dx = (e.group.position.x - playerPos.x) / maxRangeX;
-      const dz = (playerPos.z - e.group.position.z) / maxRangeZ; // positive = ahead
+      const dz = (playerPos.z - e.group.position.z) / maxRangeZ;
       const bx = cx + THREE.MathUtils.clamp(dx, -0.95, 0.95) * (r * 0.85);
       const by = py - THREE.MathUtils.clamp(dz, -0.25, 1.0) * (r * 1.35);
       if (Math.hypot(bx - cx, by - cy) > r - 3) continue;
 
       ctx.fillStyle = e.spec.radarColor || '#ff5555';
       if (e.spec.isBoss) {
-        ctx.beginPath();
-        ctx.arc(bx, by, 5.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(bx, by, 5.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke();
       } else if (e.spec.kind === 'creature') {
-        // Diamond blip for alien bio-creatures
         ctx.beginPath();
-        ctx.moveTo(bx, by - 4);
-        ctx.lineTo(bx + 4, by);
-        ctx.lineTo(bx, by + 4);
-        ctx.lineTo(bx - 4, by);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(bx, by - 4); ctx.lineTo(bx + 4, by);
+        ctx.lineTo(bx, by + 4); ctx.lineTo(bx - 4, by);
+        ctx.closePath(); ctx.fill();
       } else {
-        // Triangle blip for enemy craft
         ctx.beginPath();
-        ctx.moveTo(bx, by + 3.5);
-        ctx.lineTo(bx - 3.5, by - 3);
-        ctx.lineTo(bx + 3.5, by - 3);
-        ctx.closePath();
-        ctx.fill();
+        ctx.moveTo(bx, by + 3.5); ctx.lineTo(bx - 3.5, by - 3); ctx.lineTo(bx + 3.5, by - 3);
+        ctx.closePath(); ctx.fill();
       }
     }
   }

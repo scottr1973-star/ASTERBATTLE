@@ -501,7 +501,97 @@ export function buildSpaceEnemy(type, materials, skin) {
     g.add(chargeCore);
   }
 
-  return { group: g, rig, chargeCore, engines };
+  // v5 Spectacular Visual Enhancement Pass (Nav Strobes, Clearcoat Canopies, Bioluminescent Nodes, Hit-Flash)
+  const spec = ENEMY_SPECS[type];
+  const strobes = [];
+  const bioNodes = [];
+  if (spec && spec.kind === 'craft') {
+    const r = spec.radius || 2.0;
+    // Port (red) & Starboard (emerald) wingtip navigation strobes
+    const portMat = new THREE.MeshBasicMaterial({ color: 0xff2244 });
+    const stbdMat = new THREE.MeshBasicMaterial({ color: 0x00ffaa });
+    const sGeo = new THREE.SphereGeometry(Math.max(0.14, r * 0.06), 8, 6);
+    const portL = new THREE.Mesh(sGeo, portMat);
+    portL.position.set(-r * 0.88, 0.1, 0.2);
+    const stbdL = new THREE.Mesh(sGeo, stbdMat);
+    stbdL.position.set(r * 0.88, 0.1, 0.2);
+    g.add(portL, stbdL);
+    strobes.push(portL, stbdL);
+
+    // Reflective clearcoat armored canopy dome
+    if (type !== 'warhead') {
+      const canopy = new THREE.Mesh(
+        new THREE.SphereGeometry(r * 0.26, 12, 8),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x081828,
+          emissive: skin.laserColor,
+          emissiveIntensity: 0.28,
+          roughness: 0.08,
+          metalness: 0.9,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 1.9
+        })
+      );
+      canopy.scale.set(0.85, 0.55, 1.45);
+      canopy.position.set(0, r * 0.24, r * 0.28);
+      g.add(canopy);
+    }
+
+    // Twin high-intensity plasma exhaust cores
+    const exGeo = new THREE.ConeGeometry(Math.max(0.18, r * 0.11), Math.max(1.2, r * 0.65), 8);
+    exGeo.rotateX(Math.PI / 2);
+    const exMat = new THREE.MeshBasicMaterial({
+      color: 0x88f4ff,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending
+    });
+    for (const sx of [-r * 0.28, r * 0.28]) {
+      const plume = new THREE.Mesh(exGeo, exMat);
+      plume.position.set(sx, 0, -r * 0.72);
+      g.add(plume);
+      engines.push(plume);
+    }
+  } else if (spec && spec.kind === 'creature') {
+    const r = spec.radius || 2.5;
+    // Glowing bioluminescent dorsal energy nodes & predator eye cluster
+    const nodeGeo = new THREE.OctahedronGeometry(Math.max(0.18, r * 0.075), 0);
+    const nodeMat = new THREE.MeshBasicMaterial({
+      color: type === 'wyrm' ? 0xffbb33 : 0x00ffea,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending
+    });
+    for (let n = 0; n < 4; n++) {
+      const node = new THREE.Mesh(nodeGeo, nodeMat.clone());
+      node.position.set(0, r * 0.34, r * 0.35 - n * (r * 0.28));
+      g.add(node);
+      bioNodes.push(node);
+    }
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffee55 });
+    const eyeGeo = new THREE.SphereGeometry(Math.max(0.14, r * 0.065), 8, 6);
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(eyeGeo, eyeMat);
+      eye.position.set(sx * r * 0.24, r * 0.12, r * 0.56);
+      g.add(eye);
+    }
+  }
+
+  // Dedicated hit-flash shell (brief incandescent flash when player lands a shot!)
+  const hitShell = new THREE.Mesh(
+    new THREE.SphereGeometry((spec?.radius || 2.0) * 0.92, 12, 10),
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  g.add(hitShell);
+
+  return { group: g, rig, chargeCore, engines, strobes, bioNodes, hitShell };
 }
 
 /**

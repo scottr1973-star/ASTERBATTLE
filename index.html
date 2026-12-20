@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
-  <title>ASTERBATTLE v4 — Ultra Graphics Edition</title>
+  <title>ASTERBATTLE v5 — Spectacular Cockpit &amp; Volumetric FX Edition</title>
   <link rel="stylesheet" href="./src/styles/hud.css" />
   <script type="importmap">
   {
@@ -18,6 +18,8 @@
 <div id="host">
   <canvas id="game"></canvas>
 
+  <!-- Subtle Cockpit Canopy Glass Vignette & Damage Flash -->
+  <div id="canopyVignette"></div>
   <div id="damageFlash"></div>
 
   <!-- Top-Left Tactical Telemetry Cluster -->
@@ -49,7 +51,7 @@
     </div>
   </div>
 
-  <!-- Boss Health Bar & Threat Warning (Zero-Overlap Mobile Placement) -->
+  <!-- Boss Health Bar & Threat Warning -->
   <div id="bossBarWrap">
     <div class="boss-hdr">
       <span id="bossName">SOLAR WYRM</span>
@@ -107,40 +109,99 @@
     </div>
   </div>
 
-  <!-- 3D-to-2D Dynamic Target Lock-On Bracket -->
+  <!-- Minimalist 3D-to-2D Target Lock-On Brackets (NO floating creature card!) -->
   <div id="lockBracket">
     <div class="lb-corners"></div>
-    <div class="lb-info">
-      <div id="lockName">VOID MANTA</div>
-      <div id="lockMeta">BIO-RAY • 85M</div>
-      <div class="lb-hp"><div id="lockHpFill"></div></div>
+  </div>
+
+  <!-- Diegetic Ship-Interior Lower Cockpit Console Deck (Gauges, Status LEDs & Target-ID Monitor) -->
+  <div id="cockpitDeck">
+    <div class="deck-panel left-gauges">
+      <div class="led-bank">
+        <span class="led on"><i></i>PWR</span>
+        <span id="ledShld" class="led on"><i></i>SHLD</span>
+        <span id="ledLock" class="led"><i></i>LOCK</span>
+        <span id="ledRoll" class="led on"><i></i>ROLL</span>
+        <span id="ledWarn" class="led"><i></i>WARN</span>
+      </div>
+      <div class="gauge-row">
+        <span class="g-lbl">THRUST</span>
+        <div class="g-track"><div id="gaugeThrust" class="g-fill cyan" style="width:82%"></div></div>
+      </div>
+      <div class="gauge-row">
+        <span class="g-lbl">SHIELD</span>
+        <div class="g-track"><div id="gaugeShield" class="g-fill blue" style="width:100%"></div></div>
+      </div>
+      <div class="gauge-row">
+        <span class="g-lbl">WPN HT</span>
+        <div class="g-track"><div id="gaugeHeat" class="g-fill amber" style="width:18%"></div></div>
+      </div>
+    </div>
+
+    <!-- Dedicated Ship Target-ID / Bio-Scanner Display Monitor -->
+    <div id="targetMonitor" class="deck-monitor">
+      <div class="mon-hdr">
+        <span class="mon-title">TGT-ID MONITOR</span>
+        <span id="monTag" class="mon-tag">STBY</span>
+      </div>
+      <div class="mon-body">
+        <div id="monName" class="mon-name">SCANNING SECTOR</div>
+        <div class="mon-sub">
+          <span id="monClass">NO HOSTILE LOCK</span>
+          <span id="monDist" class="mon-dist">--- M</span>
+        </div>
+        <div class="mon-hp-track"><div id="monHpFill"></div></div>
+      </div>
     </div>
   </div>
 
-  <!-- Mobile / Touch Flight & Weapons Controls -->
+  <!-- Flight & Weapons Controls: Machined HOTAS Gimbal Stick + Photon-Racer Tactical Switch Deck -->
   <div id="mobileControls">
-    <div id="joypad">
+    <div id="joypad" aria-label="HOTAS Flight Gimbal">
+      <div class="gimbal-ring"></div>
+      <span class="g-chev up">▲</span>
+      <span class="g-chev dn">▼</span>
+      <span class="g-chev lt">◄</span>
+      <span class="g-chev rt">►</span>
       <div class="stickBase"></div>
-      <div class="stickKnob" id="stick"></div>
+      <div class="stickKnob" id="stick">
+        <span class="knob-core"></span>
+      </div>
+      <span class="gimbal-lbl">HOTAS-X</span>
     </div>
+
     <div id="fireBtns">
-      <button id="btnRoll" class="fire-btn roll" type="button">ROLL</button>
-      <button id="btnMissile" class="fire-btn missile" type="button">
-        <span>MSL</span>
-        <small id="missileCount">3</small>
+      <button id="btnRoll" class="pr-switch roll" type="button">
+        <span class="sw-top"><span class="sw-led"></span>EVADE</span>
+        <span class="sw-main">BARREL ROLL</span>
+        <span class="sw-bar"><i id="rollBarFill" style="width:100%"></i></span>
       </button>
-      <button id="btnLaser" class="fire-btn laser" type="button">FIRE</button>
+
+      <button id="btnMissile" class="pr-switch missile" type="button">
+        <span class="sw-top"><span class="sw-led"></span>SALVO <b id="missileCount">x3</b></span>
+        <span class="sw-main">VALKYRIE</span>
+        <span class="sw-pips">
+          <i id="swPip0" class="ready"></i>
+          <i id="swPip1" class="ready"></i>
+          <i id="swPip2" class="ready"></i>
+        </span>
+      </button>
+
+      <button id="btnLaser" class="pr-switch laser" type="button">
+        <span class="sw-top"><span class="sw-led"></span>PRIMARY TRIG</span>
+        <span class="sw-main">PULSE CANNON</span>
+      </button>
     </div>
   </div>
 
-  <div id="hint">Move / Stick / Tilt = Steer • Click / Space = Laser • M / Right-Click = Valkyrie Salvo • Shift = Barrel Roll • V = 1st/3rd Cam</div>
+  <div id="hint">Move / HOTAS / Tilt = Steer • Click / Space = Pulse Cannon • M / Right-Click = Valkyrie Salvo • Shift = Barrel Roll • V = Cam • G = GFX</div>
 
   <!-- Launch Overlay -->
   <div id="startOverlay" class="overlay" aria-modal="true" role="dialog">
     <div class="card">
-      <div class="brand-tag">MOONSKAI ENGINE v1.3 • ULTRA GRAPHICS EDITION</div>
+      <div class="brand-tag">MOONSKAI ENGINE v1.3 • SPECTACULAR EDITION</div>
       <h1 id="titleHeading">NEON STAR RUN</h1>
-      <p class="subtitle">HDR Reflections • Live Holographic Cockpit MFD • Volumetric Nebula &amp; Shockwave Explosions • 11 Articulated Enemies &amp; Bosses</p>
+      <p class="subtitle">Full-Interior Starfighter Cockpit • Volumetric Fireball &amp; Smoke Explosions • HDR Reflections • 11 Enhanced Ships &amp; Void Leviathans</p>
 
       <div class="picker-group">
         <div class="picker-lbl">WORLD THEME</div>
