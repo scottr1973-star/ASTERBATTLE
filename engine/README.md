@@ -1,3 +1,9 @@
+# Moonskai Game Engine 1.3 R01 — integration candidate
+
+See the accompanying MOONSKAI_AI_HANDOFF_R01.md for new modules, API contracts, limitations and test evidence. The historical README follows for continuity.
+
+---
+
 # Moonskai Game Engine Suite — 0.1.0
 **Source-derived portable development candidate | 2026-12-12 | Moonskai Labs L.L.C.**
 

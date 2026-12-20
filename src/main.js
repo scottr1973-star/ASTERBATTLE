@@ -23,6 +23,7 @@ import {
   updateTurretAim
 } from './world/bioRig.js';
 import { TacticalHud } from './ui/tacticalHud.js';
+import { buildProceduralEnvMap, createVolumetricNebulaField, createWarpStreaks, ExplosionLightPool } from './graphics/ultraEffects.js';
 
 /* ===== Error Display ===== */
 window.addEventListener('error', (e) => {
@@ -46,6 +47,7 @@ const btnResume = document.getElementById('btnResume');
 const btnRestart = document.getElementById('btnRestart');
 const btnRetry = document.getElementById('btnRetry');
 const btnCam = document.getElementById('btnCam');
+const btnGfx = document.getElementById('btnGfx');
 const btnPause = document.getElementById('btnPause');
 const btnFull = document.getElementById('btnFull');
 const btnTilt = document.getElementById('btnTilt');
@@ -73,11 +75,16 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.62,
-  0.48,
-  0.45
+  0.72,
+  0.52,
+  0.38
 );
 composer.addPass(bloomPass);
+const explosionLights = new ExplosionLightPool(scene, 4);
+let ultraGfx = true;
+let envRT = null;
+let nebulaField = null;
+let warpStreaks = null;
 
 const texLoader = new THREE.TextureLoader();
 
@@ -92,10 +99,10 @@ scene.add(hemiLight, sunLight, headLight, rimLight);
 
 /* ===== Shared PBR Materials ===== */
 const enemyMaterials = {
-  armorMat: loadPbrMat(texLoader, 'tex_enemy_armor', { rx: 1, ry: 1, roughness: 0.36, metalness: 0.8 }),
-  bioMat: loadPbrMat(texLoader, 'tex_bio_carapace', { rx: 1, ry: 1, roughness: 0.3, metalness: 0.28, emissive: 0x522088, emissiveIntensity: 0.65 })
+  armorMat: loadPbrMat(texLoader, 'tex_enemy_armor', { rx: 1, ry: 1, roughness: 0.28, metalness: 0.88, envMapIntensity: 1.55 }),
+  bioMat: loadPbrMat(texLoader, 'tex_bio_carapace', { rx: 1, ry: 1, roughness: 0.22, metalness: 0.35, emissive: 0x5c2299, emissiveIntensity: 0.78, envMapIntensity: 1.45 })
 };
-const cockpitMat = loadPbrMat(texLoader, 'tex_cockpit_interior', { rx: 1, ry: 1, roughness: 0.36, metalness: 0.7, emissive: 0x0088aa, emissiveIntensity: 0.35 });
+const cockpitMat = loadPbrMat(texLoader, 'tex_cockpit_interior', { rx: 1, ry: 1, roughness: 0.30, metalness: 0.78, emissive: 0x0099bb, emissiveIntensity: 0.42, envMapIntensity: 1.5 });
 
 /* ===== World & Camera State ===== */
 let currentSkin = SKINS.neon;
@@ -126,6 +133,11 @@ function buildWorld(skin) {
   hemiLight.groundColor.setHex(skin.hemiBottom);
   sunLight.color.setHex(skin.sunColor);
   bloomPass.strength = skin.bloomStrength;
+
+  // Procedural HDR Environment Reflection Map (PMREM) for AAA metallic/glass reflections
+  if (envRT) envRT.dispose();
+  envRT = buildProceduralEnvMap(renderer, skin);
+  scene.environment = ultraGfx ? envRT.texture : null;
 
   // Skybox Dome
   if (skySphere) scene.remove(skySphere);
@@ -179,16 +191,48 @@ function buildWorld(skin) {
       segGroup.add(strip);
     }
 
-    // Overhead megastructure girder every other segment
+    // Glowing deck-edge energy guide rails
+    for (const sx of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.55, 48), stripMat);
+      rail.position.set(sx * 38.5, -13.5, 0);
+      segGroup.add(rail);
+
+      // Recessed architectural buttress rib
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(4.2, 46, 3.2), wallMat);
+      rib.position.set(sx * 38.2, 9, -18);
+      segGroup.add(rib);
+
+      // Distant floating outer monolith spire for deep parallax scale
+      if (i % 2 === 1) {
+        const spire = new THREE.Mesh(new THREE.OctahedronGeometry(9 + (i % 3) * 4, 0), wallMat);
+        spire.position.set(sx * (72 + (i % 4) * 14), 18 + (i % 3) * 12, -8);
+        spire.scale.set(0.75, 2.4, 0.75);
+        segGroup.add(spire);
+      }
+    }
+
+    // Overhead megastructure light-gate arch every other segment
     if (i % 2 === 0) {
       const arch = new THREE.Mesh(archGeo, wallMat);
       arch.position.set(0, 34, 0);
       segGroup.add(arch);
+      const archGlow = new THREE.Mesh(new THREE.BoxGeometry(74, 0.55, 0.9), stripMat);
+      archGlow.position.set(0, 32.1, 0);
+      segGroup.add(archGlow);
     }
 
     scene.add(segGroup);
     trenchWalls.push(segGroup);
   }
+
+  // Volumetric Nebula / Ember / Prism Dust Field + High-Speed Warp Streaks
+  if (nebulaField) scene.remove(nebulaField.group);
+  nebulaField = createVolumetricNebulaField(skin, 34);
+  scene.add(nebulaField.group);
+
+  if (warpStreaks) scene.remove(warpStreaks.lines);
+  warpStreaks = createWarpStreaks(skin, 220);
+  scene.add(warpStreaks.lines);
 
   // Warp Starfield
   if (!starPoints) {
@@ -277,10 +321,25 @@ function getPhaseInfo(tSec) {
 const sparkGeo = new THREE.OctahedronGeometry(0.28, 0);
 const ringGeo = new THREE.RingGeometry(0.4, 0.75, 24);
 
+const coreFlashGeo = new THREE.SphereGeometry(0.95, 12, 10);
+const shardGeo = new THREE.TetrahedronGeometry(0.36, 0);
+
 function spawnExplosion(pos, colorHex, scale = 1.0) {
   const group = new THREE.Group();
   group.position.copy(pos);
 
+  // Dynamic point-light flash on nearby trench walls & cockpit
+  explosionLights.trigger(pos, colorHex, scale, ultraGfx);
+
+  // White-hot plasma core fireball
+  const core = new THREE.Mesh(
+    coreFlashGeo,
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
+  );
+  core.scale.setScalar(0.55 * scale);
+  group.add(core);
+
+  // Dual orthogonal shockwave rings
   const ring = new THREE.Mesh(
     ringGeo,
     new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending })
@@ -288,22 +347,37 @@ function spawnExplosion(pos, colorHex, scale = 1.0) {
   ring.scale.setScalar(scale);
   group.add(ring);
 
+  const ring2 = new THREE.Mesh(
+    ringGeo,
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending })
+  );
+  ring2.rotation.x = Math.PI * 0.45;
+  ring2.rotation.y = Math.random() * Math.PI;
+  ring2.scale.setScalar(scale * 0.75);
+  group.add(ring2);
+
   const sparks = [];
-  const count = Math.round(12 * Math.min(2.2, scale));
+  const count = Math.round((ultraGfx ? 18 : 10) * Math.min(2.2, scale));
   for (let i = 0; i < count; i++) {
+    const isShard = i % 3 === 0;
     const m = new THREE.Mesh(
-      sparkGeo,
-      new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? colorHex : 0xffffff, transparent: true, opacity: 1.0, blending: THREE.AdditiveBlending })
+      isShard ? shardGeo : sparkGeo,
+      new THREE.MeshBasicMaterial({
+        color: isShard ? 0xffddaa : (i % 2 === 0 ? colorHex : 0xffffff),
+        transparent: true,
+        opacity: 1.0,
+        blending: THREE.AdditiveBlending
+      })
     );
     const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
-    const spd = (10 + Math.random() * 24) * scale;
+    const spd = (12 + Math.random() * 28) * scale;
     m.userData.vel = dir.multiplyScalar(spd);
-    m.scale.setScalar(0.5 + Math.random() * 0.9 * scale);
+    m.scale.setScalar((isShard ? 0.8 : 0.5) + Math.random() * 0.95 * scale);
     group.add(m);
     sparks.push(m);
   }
   scene.add(group);
-  explosions.push({ group, ring, sparks, life: 0, maxLife: 0.65 * Math.min(1.6, scale) });
+  explosions.push({ group, core, ring, ring2, sparks, life: 0, maxLife: 0.72 * Math.min(1.65, scale), scale });
 }
 
 /* ===== Enemy Spawner ===== */
@@ -500,6 +574,14 @@ btnResume?.addEventListener('click', () => { paused = false; pauseOverlay.style.
 btnRestart?.addEventListener('click', () => resetRun());
 btnRetry?.addEventListener('click', () => resetRun());
 btnCam?.addEventListener('click', () => { firstPerson = !firstPerson; syncCameraMode(); });
+function toggleUltraGfx() {
+  ultraGfx = !ultraGfx;
+  if (btnGfx) btnGfx.textContent = ultraGfx ? 'GFX: ULTRA' : 'GFX: HIGH';
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ultraGfx ? 2 : 1.25));
+  scene.environment = ultraGfx && envRT ? envRT.texture : null;
+  bloomPass.strength = ultraGfx ? (currentSkin.bloomStrength + 0.1) : (currentSkin.bloomStrength * 0.55);
+}
+btnGfx?.addEventListener('click', toggleUltraGfx);
 btnPause?.addEventListener('click', () => {
   if (!started || gameOver) return;
   paused = !paused;
@@ -556,6 +638,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') firingLaser = true;
   if (e.code === 'KeyM') fireMissile();
   if (e.code === 'KeyV') { firstPerson = !firstPerson; syncCameraMode(); }
+  if (e.code === 'KeyG') toggleUltraGfx();
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerBarrelRoll();
   if (e.code === 'KeyP' && started && !gameOver) {
     paused = !paused;
@@ -636,6 +719,10 @@ function animate(now) {
     }
     pos.needsUpdate = true;
   }
+  const rollBoost = rollTimer > 0 ? 2.1 : 1.0;
+  if (nebulaField) nebulaField.update(dt, scrollSpeed * rollBoost, ultraGfx);
+  if (warpStreaks) warpStreaks.update(dt, scrollSpeed, rollBoost);
+  explosionLights.update(dt);
 
   if (!started) {
     const t = now * 0.001;
@@ -696,11 +783,18 @@ function animate(now) {
     sy = (Math.random() - 0.5) * shakeMag;
   }
 
+  // Dynamic FOV warp kick during barrel roll for visceral speed feel
+  const targetFov = rollTimer > 0 ? 78 : 68;
+  if (Math.abs(camera.fov - targetFov) > 0.05) {
+    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 11));
+    camera.updateProjectionMatrix();
+  }
+
   if (firstPerson) {
     // True First-Person Cockpit Camera!
     camera.position.set(playerPos.x + sx, playerPos.y + sy, playerPos.z);
     camera.rotation.set(pitchX * 0.35, 0, bankZ * 0.32 + rollAngle);
-    if (cockpitRig) cockpitRig.update(dt, bankZ, pitchX, elapsed);
+    if (cockpitRig) cockpitRig.update(dt, bankZ, pitchX, elapsed, shield / MAX_SHIELD, rollTimer);
   } else {
     heroShip.position.copy(playerPos);
     heroShip.rotation.set(pitchX, 0, bankZ + rollAngle);
@@ -869,8 +963,16 @@ function animate(now) {
     const ex = explosions[i];
     ex.life += dt;
     const p = ex.life / ex.maxLife;
-    ex.ring.scale.addScalar(dt * 18);
+    ex.ring.scale.addScalar(dt * 20);
     ex.ring.material.opacity = Math.max(0, 1 - p);
+    if (ex.ring2) {
+      ex.ring2.scale.addScalar(dt * 15);
+      ex.ring2.material.opacity = Math.max(0, 0.8 * (1 - p));
+    }
+    if (ex.core) {
+      ex.core.scale.setScalar((0.55 + p * 2.2) * (ex.scale || 1));
+      ex.core.material.opacity = Math.max(0, 1 - p * 1.65);
+    }
     for (const sp of ex.sparks) {
       sp.position.addScaledVector(sp.userData.vel, dt);
       sp.material.opacity = Math.max(0, 1 - p);
