@@ -1,9 +1,10 @@
 /**
- * First-Person 3D Starfighter Cockpit Rig v4 (cockpitRig.js)
- * Ultra Graphics Edition:
- * - Curved clearcoat glass canopy with Fresnel reflection sheen
- * - Live animated holographic console MFD (artificial horizon, thruster bars, heat gauge)
- * - Recoiling twin cannons with glowing plasma-heating coils & dynamic muzzle flash light
+ * First-Person 3D Starfighter Cockpit Rig v6 (cockpitRig.js)
+ * Panoramic Set-Back Edition:
+ * - Slimmer, narrower titanium canopy struts pushed wider & farther back for maximum combat visibility
+ * - Subtle curved clearcoat glass canopy dome catching HDR reflections & explosion flashes
+ * - Live 30fps holographic console MFD (artificial horizon, thruster bars, weapon heat, shield core)
+ * - Recoiling twin forward plasma cannons with heating coils & dynamic muzzle point light
  * - Barrel-roll holographic energy deflector shimmer
  */
 import * as THREE from 'three';
@@ -19,10 +20,9 @@ function createLiveMfdDisplay(accentCss) {
   let accum = 0;
   function redraw(time, bankZ, pitchX, heat, shieldPct, rolling) {
     ctx.clearRect(0, 0, 256, 128);
-    ctx.fillStyle = 'rgba(4, 14, 28, 0.92)';
+    ctx.fillStyle = 'rgba(4, 14, 26, 0.94)';
     ctx.fillRect(0, 0, 256, 128);
 
-    // Subtle holographic grid
     ctx.strokeStyle = 'rgba(0, 240, 255, 0.14)';
     ctx.lineWidth = 1;
     for (let x = 16; x < 256; x += 24) {
@@ -43,7 +43,7 @@ function createLiveMfdDisplay(accentCss) {
     ctx.moveTo(-42, py); ctx.lineTo(-12, py);
     ctx.moveTo(12, py); ctx.lineTo(42, py);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
     ctx.lineWidth = 1.2;
     for (const dy of [-20, 20]) {
       ctx.beginPath();
@@ -52,14 +52,14 @@ function createLiveMfdDisplay(accentCss) {
     }
     ctx.restore();
 
-    // Left: Dual Thruster Pulse Bars
+    // Left: Thruster Waveform Bars
     ctx.fillStyle = '#00f6ff';
     for (let i = 0; i < 6; i++) {
       const h = 24 + Math.sin(time * 9 + i * 1.1) * 14 + (rolling ? 22 : 0);
       ctx.fillRect(14 + i * 9, 108 - h, 6, h);
     }
 
-    // Right: Cannon Heat & Shield Core Bars
+    // Right: Cannon Heat & Shield Bars
     const heatH = Math.min(82, 12 + heat * 70);
     ctx.fillStyle = heat > 0.65 ? '#ff4255' : '#ffaa33';
     ctx.fillRect(202, 108 - heatH, 16, heatH);
@@ -68,11 +68,9 @@ function createLiveMfdDisplay(accentCss) {
     ctx.fillStyle = '#38d9ff';
     ctx.fillRect(224, 108 - shH, 16, shH);
 
-    // Top telemetry header
     ctx.fillStyle = rolling ? '#ffe066' : '#c8f8ff';
     ctx.font = 'bold 11px monospace';
-    ctx.fillText(rolling ? 'DEFLECTOR ACTIVE' : 'MGE-V4 FLIGHT SYS', 64, 15);
-
+    ctx.fillText(rolling ? 'DEFLECTOR ACTIVE' : 'MGE-V6 TELEMETRY', 64, 15);
     tex.needsUpdate = true;
   }
 
@@ -94,30 +92,30 @@ export function buildFirstPersonCockpit(cockpitMat, hullMat, skin) {
   const accentMat = new THREE.MeshBasicMaterial({
     color: skin.laserColor,
     transparent: true,
-    opacity: 0.94
+    opacity: 0.9
   });
   const strutMat = new THREE.MeshStandardMaterial({
-    color: 0x1c283d,
-    roughness: 0.24,
+    color: 0x161f30,
+    roughness: 0.26,
     metalness: 0.92,
-    envMapIntensity: 1.65
+    envMapIntensity: 1.75
   });
 
-  // Lower sculpted PBR cockpit dashboard cowl
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.56, 1.18), cockpitMat);
-  dash.position.set(0, -0.96, -1.35);
-  dash.rotation.x = 0.28;
+  // Lower sculpted PBR cockpit dashboard cowl (kept low & sleek for maximum forward visibility!)
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.48, 1.15), cockpitMat);
+  dash.position.set(0, -1.04, -1.42);
+  dash.rotation.x = 0.26;
   root.add(dash);
 
   // Center holographic instrument hood + live MFD display screen
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 0.68), strutMat);
-  hood.position.set(0, -0.66, -1.38);
-  hood.rotation.x = 0.2;
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.11, 0.62), strutMat);
+  hood.position.set(0, -0.78, -1.42);
+  hood.rotation.x = 0.18;
   root.add(hood);
 
   const mfd = createLiveMfdDisplay(skin.accentCss || '#00f6ff');
   const mfdScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.76, 0.34),
+    new THREE.PlaneGeometry(0.72, 0.31),
     new THREE.MeshBasicMaterial({
       map: mfd.tex,
       transparent: true,
@@ -125,36 +123,35 @@ export function buildFirstPersonCockpit(cockpitMat, hullMat, skin) {
       blending: THREE.AdditiveBlending
     })
   );
-  mfdScreen.position.set(0, -0.70, -1.04);
+  mfdScreen.position.set(0, -0.80, -1.10);
   mfdScreen.rotation.x = -0.32;
   root.add(mfdScreen);
 
-  // Glowing dashboard accent edge strip
-  const dashStrip = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.024, 0.04), accentMat);
-  dashStrip.position.set(0, -0.67, -1.14);
+  const dashStrip = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.018, 0.03), accentMat);
+  dashStrip.position.set(0, -0.78, -1.20);
   root.add(dashStrip);
 
-  // Subtle curved physical glass canopy dome (catches HDR env reflections & blasts!)
+  // Curved physical glass canopy dome (subtle Fresnel reflection & explosion catch!)
   const canopyGlass = new THREE.Mesh(
-    new THREE.SphereGeometry(1.75, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    new THREE.SphereGeometry(1.95, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
     new THREE.MeshPhysicalMaterial({
       color: skin.hemiTop,
       transparent: true,
-      opacity: 0.075,
-      roughness: 0.06,
-      metalness: 0.12,
+      opacity: 0.06,
+      roughness: 0.05,
+      metalness: 0.14,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      envMapIntensity: 1.8,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.9,
       side: THREE.BackSide,
       depthWrite: false
     })
   );
-  canopyGlass.position.set(0, -0.25, -0.2);
+  canopyGlass.position.set(0, -0.25, -0.25);
   canopyGlass.rotation.x = Math.PI * 0.42;
   root.add(canopyGlass);
 
-  // Barrel-Roll Energy Deflector Shimmer Shell (hidden until rolling!)
+  // Barrel-Roll Energy Deflector Shimmer Shell
   const rollShieldMat = new THREE.MeshBasicMaterial({
     color: skin.laserColor,
     wireframe: true,
@@ -163,45 +160,46 @@ export function buildFirstPersonCockpit(cockpitMat, hullMat, skin) {
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
-  const rollShield = new THREE.Mesh(new THREE.IcosahedronGeometry(1.65, 2), rollShieldMat);
+  const rollShield = new THREE.Mesh(new THREE.IcosahedronGeometry(1.78, 2), rollShieldMat);
   rollShield.position.set(0, 0, -0.45);
   root.add(rollShield);
 
-  // Angled left & right canopy titanium frame struts (keeps center wide open!)
+  // SLIM, SET-BACK, NARROWER Canopy Struts (pushed wide & back for unobstructed combat view!)
   for (const sx of [-1, 1]) {
-    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.28, 0.12), strutMat);
-    strut.position.set(sx * 1.18, 0.16, -1.22);
-    strut.rotation.z = sx * 0.24;
-    strut.rotation.x = 0.18;
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.042, 2.38, 0.065), strutMat);
+    strut.position.set(sx * 1.48, 0.18, -0.96);
+    strut.rotation.z = sx * 0.18;
+    strut.rotation.x = 0.14;
     root.add(strut);
 
-    const strutGlow = new THREE.Mesh(new THREE.BoxGeometry(0.022, 1.96, 0.03), accentMat);
-    strutGlow.position.set(sx * 1.12, 0.16, -1.17);
-    strutGlow.rotation.z = sx * 0.24;
-    strutGlow.rotation.x = 0.18;
+    const strutGlow = new THREE.Mesh(new THREE.BoxGeometry(0.012, 2.08, 0.018), accentMat);
+    strutGlow.position.set(sx * 1.44, 0.18, -0.93);
+    strutGlow.rotation.z = sx * 0.18;
+    strutGlow.rotation.x = 0.14;
     root.add(strutGlow);
 
-    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 1.22), cockpitMat);
-    cheek.position.set(sx * 1.12, -0.78, -1.05);
-    cheek.rotation.z = sx * -0.45;
+    // Sleek lower side console cheek panels
+    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.46, 1.12), cockpitMat);
+    cheek.position.set(sx * 1.32, -0.88, -1.04);
+    cheek.rotation.z = sx * -0.42;
     root.add(cheek);
   }
 
-  // Top canopy brow arch
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.08, 0.14), strutMat);
-  brow.position.set(0, 1.18, -1.18);
+  // Slim set-back top canopy brow arch (raised high out of main sightline!)
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.042, 0.08), strutMat);
+  brow.position.set(0, 1.38, -0.98);
   root.add(brow);
 
-  // Twin Forward Recoiling Laser Cannons with Glowing Plasma Coils
+  // Twin Forward Recoiling Plasma Cannons (pushed slightly wider for cleaner central sightline)
   const cannons = [];
   const flashes = [];
   const coilMats = [];
   for (const sx of [-1, 1]) {
     const cGroup = new THREE.Group();
-    cGroup.position.set(sx * 0.92, -0.58, -1.85);
+    cGroup.position.set(sx * 1.06, -0.66, -1.88);
 
-    const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.19, 1.4), hullMat);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 1.9, 12), strutMat);
+    const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.17, 1.4), hullMat);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.072, 1.9, 12), strutMat);
     barrel.rotation.x = Math.PI / 2;
     barrel.position.set(0, 0.02, -0.74);
 
@@ -213,12 +211,12 @@ export function buildFirstPersonCockpit(cockpitMat, hullMat, skin) {
       metalness: 0.5
     });
     coilMats.push(cMat);
-    const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.46, 12), cMat);
+    const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.46, 12), cMat);
     coil.rotation.x = Math.PI / 2;
     coil.position.set(0, 0.02, -1.26);
 
     const flash = new THREE.Mesh(
-      new THREE.SphereGeometry(0.26, 10, 8),
+      new THREE.SphereGeometry(0.25, 10, 8),
       new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
@@ -235,12 +233,12 @@ export function buildFirstPersonCockpit(cockpitMat, hullMat, skin) {
   }
 
   // Interior instrument bounce light + dynamic muzzle flash light
-  const dashLight = new THREE.PointLight(skin.laserColor, 0.95, 4.8);
-  dashLight.position.set(0, -0.42, -0.9);
+  const dashLight = new THREE.PointLight(skin.laserColor, 0.85, 4.8);
+  dashLight.position.set(0, -0.52, -0.92);
   root.add(dashLight);
 
   const muzzleLight = new THREE.PointLight(skin.laserColor, 0, 9.5);
-  muzzleLight.position.set(0, -0.38, -2.4);
+  muzzleLight.position.set(0, -0.42, -2.4);
   root.add(muzzleLight);
 
   return {
@@ -262,7 +260,7 @@ export function buildFirstPersonCockpit(cockpitMat, hullMat, skin) {
       if (this.recoil > 0) {
         this.recoil = Math.max(0, this.recoil - dt * 9.5);
         for (const c of this.cannons) {
-          c.position.z = -1.85 + this.recoil * 0.25;
+          c.position.z = -1.88 + this.recoil * 0.25;
         }
         for (const f of this.flashes) {
           f.material.opacity = this.recoil * 0.88;
@@ -285,9 +283,9 @@ export function buildFirstPersonCockpit(cockpitMat, hullMat, skin) {
         rollShield.rotation.x += dt * 2.2;
       }
 
-      root.rotation.z = THREE.MathUtils.lerp(root.rotation.z, bankZ * 0.16, Math.min(1, dt * 10));
-      root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, pitchX * 0.14, Math.min(1, dt * 10));
-      root.position.y = Math.sin(speedBob * 6.5) * 0.012;
+      root.rotation.z = THREE.MathUtils.lerp(root.rotation.z, bankZ * 0.14, Math.min(1, dt * 10));
+      root.rotation.x = THREE.MathUtils.lerp(root.rotation.x, pitchX * 0.12, Math.min(1, dt * 10));
+      root.position.y = Math.sin(speedBob * 6.5) * 0.01;
 
       mfd.update(dt, speedBob, bankZ, pitchX, this.heat, shieldPct, rolling);
     }

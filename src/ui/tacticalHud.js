@@ -1,9 +1,8 @@
 /**
- * ASTERBATTLE v5 — Diegetic Starfighter Cockpit HUD Controller (tacticalHud.js)
- * Drives curved Hull/Shield/Roll arcs, live 60fps Radar Minimap,
- * minimalist 3D-to-2D Lock-On Brackets (NO floating creature cards!),
- * dedicated Cockpit Target-ID Scanner Monitor, Analog/Digital Cockpit Gauges,
- * Status LED Bank, Boss Bar, Hitmarkers & Killfeed.
+ * ASTERBATTLE v6 — Diegetic Starfighter Cockpit HUD Controller (tacticalHud.js)
+ * Drives the recessed Target-ID CRT Monitor with live rotating 3D-style wireframe scanner,
+ * physical status LEDs, analog/bar cockpit gauges, weapon pod ammo bars,
+ * minimalist lock-on corner brackets, live 60fps Radar, Boss Bar, Hitmarkers & Killfeed.
  */
 import * as THREE from 'three';
 
@@ -33,18 +32,20 @@ export class TacticalHud {
     this.btnMissileCount = document.getElementById('missileCount');
     this.rollBarFill = document.getElementById('rollBarFill');
 
-    // Minimalist 3D-to-2D Target Lock-On Brackets (no floating card!)
     this.lockEl = document.getElementById('lockBracket');
 
-    // Dedicated Cockpit Display Monitor (Target-ID / Bio-Scanner)
+    // Dedicated Recessed Cockpit Target-ID Monitor + Wireframe Canvas
     this.monWrap = document.getElementById('targetMonitor');
     this.monName = document.getElementById('monName');
     this.monClass = document.getElementById('monClass');
     this.monDist = document.getElementById('monDist');
     this.monHpFill = document.getElementById('monHpFill');
     this.monTag = document.getElementById('monTag');
+    this.wireCanvas = document.getElementById('targetWireframe');
+    this.wireCtx = this.wireCanvas ? this.wireCanvas.getContext('2d') : null;
+    this.wirePhase = 0;
 
-    // Cockpit Dashboard Gauges & Status LEDs
+    // Gauges & LEDs
     this.gaugeThrust = document.getElementById('gaugeThrust');
     this.gaugeShield = document.getElementById('gaugeShield');
     this.gaugeHeat = document.getElementById('gaugeHeat');
@@ -60,12 +61,10 @@ export class TacticalHud {
     this.bossHpFill = document.getElementById('bossHpFill');
     this.warningBanner = document.getElementById('warningBanner');
 
-    // Feedback overlays
     this.hitmarker = document.getElementById('hitmarker');
     this.damageFlash = document.getElementById('damageFlash');
     this.killfeed = document.getElementById('killfeed');
 
-    // Radar canvas
     this.radarCanvas = document.getElementById('radarCanvas');
     this.radarCtx = this.radarCanvas ? this.radarCanvas.getContext('2d') : null;
     this.radarSweep = 0;
@@ -93,12 +92,8 @@ export class TacticalHud {
       this.hullArc.style.strokeDashoffset = String(this._arcLen * (1 - hpFrac));
       this.hullArc.style.stroke = hpFrac < 0.35 ? '#ff3358' : hpFrac < 0.65 ? '#ffb838' : '#00f0ff';
     }
-    if (this.shieldArc) {
-      this.shieldArc.style.strokeDashoffset = String(this._arcLen * (1 - shFrac));
-    }
-    if (this.rollArc) {
-      this.rollArc.style.strokeDashoffset = String(this._arcLen * (1 - rlFrac));
-    }
+    if (this.shieldArc) this.shieldArc.style.strokeDashoffset = String(this._arcLen * (1 - shFrac));
+    if (this.rollArc) this.rollArc.style.strokeDashoffset = String(this._arcLen * (1 - rlFrac));
     if (this.hullText) this.hullText.textContent = `${Math.ceil(hpFrac * 100)}%`;
     if (this.shieldText) this.shieldText.textContent = `${Math.ceil(shFrac * 100)}%`;
 
@@ -109,7 +104,6 @@ export class TacticalHud {
     if (this.btnMissileCount) this.btnMissileCount.textContent = `x${missiles}`;
     if (this.rollBarFill) this.rollBarFill.style.width = `${Math.round(rlFrac * 100)}%`;
 
-    // Drive Cockpit Dashboard Gauges & Status LEDs
     if (this.gaugeThrust) this.gaugeThrust.style.width = `${rolling ? 100 : 78 + Math.round(Math.sin(performance.now() * 0.008) * 6)}%`;
     if (this.gaugeShield) this.gaugeShield.style.width = `${Math.round(shFrac * 100)}%`;
     if (this.gaugeHeat) this.gaugeHeat.style.width = `${Math.round(Math.min(1, 0.14 + heat * 0.86) * 100)}%`;
@@ -117,6 +111,80 @@ export class TacticalHud {
     if (this.ledShld) this.ledShld.classList.toggle('on', shFrac > 0.25);
     if (this.ledRoll) this.ledRoll.classList.toggle('on', rlFrac >= 0.99 || rolling);
     if (this.ledWarn) this.ledWarn.classList.toggle('alert', hpFrac < 0.4);
+  }
+
+  _drawWireframe(target) {
+    if (!this.wireCtx || !this.wireCanvas) return;
+    const ctx = this.wireCtx;
+    const w = this.wireCanvas.width;
+    const h = this.wireCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle scanner grid
+    ctx.strokeStyle = 'rgba(0, 232, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.5); ctx.lineTo(w, h * 0.5);
+    ctx.moveTo(w * 0.5, 0); ctx.lineTo(w * 0.5, h);
+    ctx.stroke();
+
+    if (!target) {
+      // Sweeping standby pulse line
+      const sx = ((this.wirePhase * 28) % w);
+      ctx.strokeStyle = 'rgba(0, 232, 255, 0.55)';
+      ctx.beginPath(); ctx.moveTo(sx, 2); ctx.lineTo(sx, h - 2); ctx.stroke();
+      return;
+    }
+
+    const isBio = target.spec.kind === 'creature';
+    const isBoss = Boolean(target.spec.isBoss);
+    const col = isBio ? '#ff55e0' : '#4ceeff';
+    const rot = Math.sin(this.wirePhase * 1.9) * 0.35;
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(Math.cos(rot) * 0.95 + 0.15, 1);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.4;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 5;
+
+    ctx.beginPath();
+    if (isBio) {
+      // Undulating Bio-Leviathan / Manta / Wyrm wireframe
+      const wingY = Math.sin(this.wirePhase * 5.2) * 5;
+      ctx.moveTo(0, -14);
+      ctx.lineTo(10, -4);
+      ctx.lineTo(24, wingY);
+      ctx.lineTo(10, 6);
+      ctx.lineTo(4, 15);
+      ctx.lineTo(-4, 15);
+      ctx.lineTo(-10, 6);
+      ctx.lineTo(-24, wingY);
+      ctx.lineTo(-10, -4);
+      ctx.closePath();
+      ctx.moveTo(0, -14); ctx.lineTo(0, 15);
+    } else if (isBoss) {
+      // Heavy Dreadnought / Carrier silhouette
+      ctx.moveTo(0, -16);
+      ctx.lineTo(14, -8); ctx.lineTo(22, 4); ctx.lineTo(16, 14);
+      ctx.lineTo(-16, 14); ctx.lineTo(-22, 4); ctx.lineTo(-14, -8);
+      ctx.closePath();
+      ctx.moveTo(-14, -2); ctx.lineTo(14, -2);
+      ctx.moveTo(-18, 6); ctx.lineTo(18, 6);
+    } else {
+      // Swept-wing starfighter wireframe
+      ctx.moveTo(0, -15);
+      ctx.lineTo(6, -3); ctx.lineTo(23, 8); ctx.lineTo(8, 12);
+      ctx.lineTo(4, 15); ctx.lineTo(-4, 15); ctx.lineTo(-8, 12);
+      ctx.lineTo(-23, 8); ctx.lineTo(-6, -3);
+      ctx.closePath();
+      ctx.moveTo(0, -15); ctx.lineTo(0, 15);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   flashHit(isKill = false) {
@@ -145,22 +213,21 @@ export class TacticalHud {
     item.className = 'kf-item';
     item.innerHTML = `<span class="kf-pts">+${points}</span> ${label}`;
     this.killfeed.prepend(item);
-    while (this.killfeed.children.length > 4) {
-      this.killfeed.lastChild.remove();
-    }
+    while (this.killfeed.children.length > 4) this.killfeed.lastChild.remove();
     setTimeout(() => item.remove(), 2800);
   }
 
   updateTargetLock(target, camera, playerPos, viewportW, viewportH) {
     const hasTarget = Boolean(target && !target.dead);
     if (this.ledLock) this.ledLock.classList.toggle('on', hasTarget);
+    this._drawWireframe(hasTarget ? target : null);
 
     if (!hasTarget) {
       if (this.lockEl) this.lockEl.style.opacity = '0';
       if (this.monWrap) this.monWrap.classList.remove('locked', 'bio');
-      if (this.monName) this.monName.textContent = 'SCANNING SECTOR';
-      if (this.monClass) this.monClass.textContent = 'NO HOSTILE LOCK';
-      if (this.monDist) this.monDist.textContent = '--- M';
+      if (this.monName) this.monName.textContent = 'SCANNING';
+      if (this.monClass) this.monClass.textContent = 'NO LOCK';
+      if (this.monDist) this.monDist.textContent = '---M';
       if (this.monTag) this.monTag.textContent = 'STBY';
       if (this.monHpFill) this.monHpFill.style.width = '0%';
       return;
@@ -170,7 +237,6 @@ export class TacticalHud {
     const hpPct = Math.max(0, Math.min(100, (target.hp / target.maxHp) * 100));
     const isBio = target.spec.kind === 'creature';
 
-    // Update Cockpit Target-ID Display Monitor
     if (this.monWrap) {
       this.monWrap.classList.add('locked');
       this.monWrap.classList.toggle('bio', isBio);
@@ -181,7 +247,6 @@ export class TacticalHud {
     if (this.monTag) this.monTag.textContent = isBio ? 'BIO-SIG' : 'CRAFT';
     if (this.monHpFill) this.monHpFill.style.width = `${hpPct}%`;
 
-    // Minimalist 3D-to-2D holographic corner reticle only
     if (!this.lockEl) return;
     _proj.copy(target.group.position).project(camera);
     if (_proj.z > 1) {
@@ -225,9 +290,7 @@ export class TacticalHud {
     ctx.strokeStyle = 'rgba(0, 232, 255, 0.22)';
     ctx.lineWidth = 1;
     for (const frac of [0.33, 0.66, 1.0]) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * frac, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, r * frac, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.beginPath();
     ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy);
@@ -247,11 +310,8 @@ export class TacticalHud {
     const py = cy + r * 0.55;
     ctx.fillStyle = accentCss;
     ctx.beginPath();
-    ctx.moveTo(cx, py - 5);
-    ctx.lineTo(cx - 4, py + 4);
-    ctx.lineTo(cx + 4, py + 4);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(cx, py - 5); ctx.lineTo(cx - 4, py + 4); ctx.lineTo(cx + 4, py + 4);
+    ctx.closePath(); ctx.fill();
 
     const maxRangeZ = 220;
     const maxRangeX = 65;
@@ -281,23 +341,18 @@ export class TacticalHud {
   }
 
   tick(dt) {
+    this.wirePhase += dt;
     if (this._hitTimer > 0) {
       this._hitTimer -= dt;
-      if (this._hitTimer <= 0 && this.hitmarker) {
-        this.hitmarker.classList.remove('active', 'kill');
-      }
+      if (this._hitTimer <= 0 && this.hitmarker) this.hitmarker.classList.remove('active', 'kill');
     }
     if (this._dmgTimer > 0) {
       this._dmgTimer -= dt;
-      if (this._dmgTimer <= 0 && this.damageFlash) {
-        this.damageFlash.classList.remove('active');
-      }
+      if (this._dmgTimer <= 0 && this.damageFlash) this.damageFlash.classList.remove('active');
     }
     if (this._warnTimer > 0) {
       this._warnTimer -= dt;
-      if (this._warnTimer <= 0 && this.warningBanner) {
-        this.warningBanner.classList.remove('active');
-      }
+      if (this._warnTimer <= 0 && this.warningBanner) this.warningBanner.classList.remove('active');
     }
   }
 }

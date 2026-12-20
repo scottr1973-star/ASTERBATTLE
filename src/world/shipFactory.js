@@ -9,6 +9,7 @@ export function loadPbrMat(loader, baseName, { rx = 1, ry = 1, roughness = 0.42,
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(rx, ry);
     t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = 8;
     return t;
   };
   const map = mk('_albedo.jpg', true);

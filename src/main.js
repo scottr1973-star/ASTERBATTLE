@@ -1,5 +1,5 @@
 /**
- * ASTERBATTLE v3 — First-Person Cockpit & Void Leviathans Edition
+ * ASTERBATTLE v6 — Photorealistic Cockpit & Orbital Trench Edition
  * Clean runtime-only Moonskai Game Engine (zero editor UI).
  * Defaults to true 3D First-Person Starfighter Cockpit with recoiling twin cannons,
  * 1-tap 1ST/3RD camera toggle, PBR megastructure/canyon/cathedral trench walls,
@@ -25,6 +25,8 @@ import {
 import { TacticalHud } from './ui/tacticalHud.js';
 import { buildProceduralEnvMap, createVolumetricNebulaField, createWarpStreaks, ExplosionLightPool } from './graphics/ultraEffects.js';
 import { VolumetricExplosionManager } from './graphics/explosionFx.js';
+import { createKeyStarFlare } from './graphics/lensFlare.js';
+import { createPhotoGradePass } from './graphics/photoGradePass.js';
 
 /* ===== Error Display ===== */
 window.addEventListener('error', (e) => {
@@ -66,7 +68,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.15, 1600);
@@ -122,7 +124,7 @@ let heroHullMat = null;
 function syncCameraMode() {
   if (cockpitRig) cockpitRig.root.visible = firstPerson;
   if (heroShip) heroShip.visible = !firstPerson;
-  if (btnCam) btnCam.textContent = firstPerson ? 'CAM: 1ST' : 'CAM: 3RD';
+  if (btnCam) { btnCam.innerHTML = firstPerson ? '<i></i>1ST' : '<i></i>3RD'; btnCam.classList.toggle('on', firstPerson); }
 }
 
 function buildWorld(skin) {
@@ -236,6 +238,10 @@ function buildWorld(skin) {
   warpStreaks = createWarpStreaks(skin, 220);
   scene.add(warpStreaks.lines);
 
+  if (keyStarFlare) scene.remove(keyStarFlare.group);
+  keyStarFlare = createKeyStarFlare(skin);
+  scene.add(keyStarFlare.group);
+
   // Warp Starfield
   if (!starPoints) {
     const count = 900;
@@ -299,6 +305,8 @@ const playerPos = new THREE.Vector3(0, 0, 0);
 const aimInput = { x: 0, y: 0 };
 const joyInput = { x: 0, y: 0, active: false };
 const tiltInput = { enabled: false, x: 0, y: 0 };
+let controlMode = 'neutral';
+let lastTouchMs = 0;
 const keys = new Set();
 let firingLaser = false;
 
@@ -514,6 +522,9 @@ function resetRun() {
   spawnTimer = 0.75; bossCooldown = 26;
   gameOver = false; paused = false;
   playerPos.set(0, 0, 0);
+  aimInput.x = 0; aimInput.y = 0;
+  joyInput.x = 0; joyInput.y = 0; joyInput.active = false;
+  controlMode = 'neutral';
   if (pauseOverlay) pauseOverlay.style.display = 'none';
   if (gameOverOverlay) gameOverOverlay.style.display = 'none';
 }
@@ -533,10 +544,11 @@ btnRetry?.addEventListener('click', () => resetRun());
 btnCam?.addEventListener('click', () => { firstPerson = !firstPerson; syncCameraMode(); });
 function toggleUltraGfx() {
   ultraGfx = !ultraGfx;
-  if (btnGfx) btnGfx.textContent = ultraGfx ? 'GFX: ULTRA' : 'GFX: HIGH';
+  if (btnGfx) { btnGfx.innerHTML = ultraGfx ? '<i></i>ULTRA' : '<i></i>HIGH'; btnGfx.classList.toggle('on', ultraGfx); }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ultraGfx ? 2 : 1.25));
   scene.environment = ultraGfx && envRT ? envRT.texture : null;
-  bloomPass.strength = ultraGfx ? (currentSkin.bloomStrength + 0.1) : (currentSkin.bloomStrength * 0.55);
+  photoGradePass.enabled = ultraGfx;
+  bloomPass.strength = ultraGfx ? (currentSkin.bloomStrength + 0.08) : (currentSkin.bloomStrength * 0.55);
 }
 btnGfx?.addEventListener('click', toggleUltraGfx);
 btnPause?.addEventListener('click', () => {
@@ -565,11 +577,11 @@ document.querySelectorAll('#rosterRow .chip').forEach((btn) => {
 });
 
 btnTilt?.addEventListener('click', async () => {
-  if (tiltInput.enabled) { tiltInput.enabled = false; btnTilt.textContent = 'TILT: OFF'; return; }
+  if (tiltInput.enabled) { tiltInput.enabled = false; controlMode = 'neutral'; btnTilt.innerHTML = '<i></i>TILT'; btnTilt.classList.remove('on'); return; }
   if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
     try { if ((await DeviceOrientationEvent.requestPermission()) !== 'granted') return; } catch { return; }
   }
-  tiltInput.enabled = true; btnTilt.textContent = 'TILT: ON';
+  tiltInput.enabled = true; controlMode = 'tilt'; btnTilt.innerHTML = '<i></i>TILT'; btnTilt.classList.add('on');
 });
 window.addEventListener('deviceorientation', (e) => {
   if (!tiltInput.enabled) return;
@@ -577,8 +589,18 @@ window.addEventListener('deviceorientation', (e) => {
   tiltInput.y = -THREE.MathUtils.clamp(((e.beta || 35) - 35) / 28, -1, 1);
 });
 
+window.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch') {
+    lastTouchMs = Date.now();
+    aimInput.x = 0; aimInput.y = 0;
+    if (controlMode === 'mouse') controlMode = 'neutral';
+  }
+}, { passive: true });
 window.addEventListener('mousemove', (e) => {
-  if (!started || paused || joyInput.active) return;
+  if (!started || paused || joyInput.active || tiltInput.enabled) return;
+  if (Date.now() - lastTouchMs < 900) return;
+  if (e.target && e.target.closest && e.target.closest('button, .overlay, #joypad, #weaponPod, #hudTopLeft, #cockpitDeck')) return;
+  controlMode = 'mouse';
   aimInput.x = (e.clientX / window.innerWidth) * 2 - 1;
   aimInput.y = -((e.clientY / window.innerHeight) * 2 - 1);
 });
@@ -632,6 +654,7 @@ function updateStick(clientX, clientY) {
 }
 joypad?.addEventListener('pointerdown', (e) => {
   e.preventDefault(); joyPointerId = e.pointerId; joyInput.active = true;
+  controlMode = 'joy'; aimInput.x = 0; aimInput.y = 0;
   joypad.setPointerCapture(e.pointerId); updateStick(e.clientX, e.clientY);
 });
 joypad?.addEventListener('pointermove', (e) => { if (e.pointerId === joyPointerId) updateStick(e.clientX, e.clientY); });
@@ -648,6 +671,7 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
+  photoGradePass.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
 });
 
 /* ===== Main 60FPS Loop ===== */
@@ -679,6 +703,9 @@ function animate(now) {
   const rollBoost = rollTimer > 0 ? 2.1 : 1.0;
   if (nebulaField) nebulaField.update(dt, scrollSpeed * rollBoost, ultraGfx);
   if (warpStreaks) warpStreaks.update(dt, scrollSpeed, rollBoost);
+  if (keyStarFlare) keyStarFlare.update(now * 0.001, ultraGfx);
+  photoGradePass.uniforms.uTime.value = now * 0.001;
+  photoGradePass.uniforms.uWarpBoost.value = rollTimer > 0 ? (rollTimer / 0.65) : 0.0;
   explosionLights.update(dt);
 
   if (!started) {
@@ -714,15 +741,15 @@ function animate(now) {
     if (comboTimer <= 0) combo = 1;
   }
 
-  let ix = joyInput.active ? joyInput.x : (tiltInput.enabled ? tiltInput.x : aimInput.x);
-  let iy = joyInput.active ? joyInput.y : (tiltInput.enabled ? tiltInput.y : aimInput.y);
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) ix = -1;
-  if (keys.has('KeyD') || keys.has('ArrowRight')) ix = 1;
-  if (keys.has('KeyW') || keys.has('ArrowUp')) iy = 1;
-  if (keys.has('KeyS') || keys.has('ArrowDown')) iy = -1;
+  let ix = joyInput.active ? joyInput.x : (tiltInput.enabled ? tiltInput.x : (controlMode === 'mouse' ? aimInput.x : 0));
+  let iy = joyInput.active ? joyInput.y : (tiltInput.enabled ? tiltInput.y : (controlMode === 'mouse' ? aimInput.y : 0));
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) { ix = -1; controlMode = 'keys'; }
+  if (keys.has('KeyD') || keys.has('ArrowRight')) { ix = 1; controlMode = 'keys'; }
+  if (keys.has('KeyW') || keys.has('ArrowUp')) { iy = 1; controlMode = 'keys'; }
+  if (keys.has('KeyS') || keys.has('ArrowDown')) { iy = -1; controlMode = 'keys'; }
 
   const targetX = THREE.MathUtils.clamp(ix * 31, -31, 31);
-  const targetY = THREE.MathUtils.clamp(iy * 13.5 + 2.5, -10.5, 16.5);
+  const targetY = THREE.MathUtils.clamp(iy * 13.5, -10.5, 14.5);
   playerPos.x = THREE.MathUtils.lerp(playerPos.x, targetX, Math.min(1, dt * 10.5));
   playerPos.y = THREE.MathUtils.lerp(playerPos.y, targetY, Math.min(1, dt * 10.5));
 
