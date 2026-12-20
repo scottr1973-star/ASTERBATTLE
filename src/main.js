@@ -83,12 +83,15 @@ const bloomPass = new UnrealBloomPass(
   0.56
 );
 composer.addPass(bloomPass);
+const photoGradePass = createPhotoGradePass(window.innerWidth, window.innerHeight);
+composer.addPass(photoGradePass);
 const explosionLights = new ExplosionLightPool(scene, 4);
 const explosionFx = new VolumetricExplosionManager(scene, explosionLights);
 let ultraGfx = true;
 let envRT = null;
 let nebulaField = null;
 let warpStreaks = null;
+let keyStarFlare = null;
 
 const texLoader = new THREE.TextureLoader();
 
